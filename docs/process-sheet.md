@@ -3,7 +3,7 @@
 Each process has a sheet in `skills/<process>/sheet.md`, so that a project or an agent can
 pick a process from facts. Every field is a `##` heading with its value below it. All fields
 are required: a value that does not apply says so (for example "none"). HTML comments do not
-count as a value. A skill that produces no audio (`setup`) is not a process and has no sheet.
+count as a value. Skills that produce no audio (`audio` and `setup`) are not processes and have no sheet.
 
 | Field | What it states |
 |---|---|
