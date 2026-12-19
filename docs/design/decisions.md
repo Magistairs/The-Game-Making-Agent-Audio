@@ -23,3 +23,16 @@
 - **Why:** users install the plugin from `main`, so a new install received unreleased work under the last version number, and the README described features that version did not have.
 - **Replaces:** merging every change directly into `main`.
 - **Refused:** nothing
+
+## 2026-12-19 Let developers hear the result
+
+**Keep Audio public.** A developer can listen to a loop, inspect its source and
+try the rendered OGG in a game. The [listening examples](../../README.md) already
+show how a shared theme works across moods.
+
+For future examples, pair a short listening sample with the source, render
+command, measurements and available licence information. For adaptive music,
+let the listener hear a transition between two moods. A human judges the
+transition by ear.
+
+This is guidance for choosing examples. The current milestone stays unchanged.
