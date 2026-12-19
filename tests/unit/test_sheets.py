@@ -12,7 +12,7 @@ FIELDS = (
     "Output check",
 )
 # Skills that produce no audio.
-NOT_PROCESSES = {"setup"}
+NOT_PROCESSES = {"audio", "setup"}
 
 
 def sheet_problems(skills_dir):
