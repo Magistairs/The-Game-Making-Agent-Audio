@@ -123,7 +123,10 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
 
 - **`sfx-plinkfx`** (`scripts/sfx_plinkfx.py`): renders a plinkfx catalogue sound by name, or
   a recipe JSON file of the project, to
-  WAV, corrects its gain and silence (no silence cut on a loop sound), encodes the OGG with
+  WAV, corrects its gain and silence (no silence cut on a loop sound; each correction comes from
+  measuring the render twice, and when the two measurements differ it stops with exit 2, writes
+  no sound, and keeps the raw WAV, both results and both ffmpeg logs in
+  `.tgma/state/sfx-mismatch/<sound>/` of the project, never in a temporary destination), encodes the OGG with
   ffmpeg, measures each file it keeps against the `ui` or `impact` target (and the loop seam
   for a loop sound), then writes them to `assets/audio/` and records them as CC0-1.0 in the
   licence manifest. `--format ogg|wav|both` (default `both`) chooses the files kept; the skill
