@@ -39,7 +39,7 @@ $sounds
 <p id="cadence"></p>
 <button id="play">Play</button>
 <button id="speed">Speed up</button>
-<button id="reset">Back to the start interval</button>
+<button id="reset">Back to the start interval</button>$music
 <script>
 const START = $start, FASTEST = $fastest;
 const STEP = 0.93;       // each play shortens the interval by this factor while speeding up
@@ -144,6 +144,38 @@ for (const choice of choices) {
   );
 }
 show();
+
+// The optional game music: a loop under the sounds, off when the page opens.
+const musicButton = element("music");
+if (musicButton) {
+  const volume = element("volume");
+  const gain = context.createGain();
+  gain.connect(context.destination);
+  let track = null;
+  let loop = null;
+  const bytes = Uint8Array.from(atob(musicButton.dataset.music), (character) => character.charCodeAt(0));
+  context.decodeAudioData(bytes.buffer).then(
+    (buffer) => { track = buffer; musicButton.disabled = false; },
+    () => { musicButton.textContent = "Music (this browser cannot read this file)"; },
+  );
+  volume.oninput = () => { gain.gain.value = Number(volume.value); };
+  musicButton.onclick = () => {
+    if (loop) {
+      loop.stop();
+      loop = null;
+      musicButton.textContent = "Music: off";
+    } else if (track) {
+      context.resume();
+      gain.gain.value = Number(volume.value);
+      loop = context.createBufferSource();
+      loop.buffer = track;
+      loop.loop = true;
+      loop.connect(gain);
+      loop.start();
+      musicButton.textContent = "Music: on";
+    }
+  };
+}
 </script>
 </body>
 </html>
@@ -162,10 +194,23 @@ def sound_row(path, label, checked):
     )
 
 
-def page(title, sounds, start, fastest):
+def music_controls(path):
+    if not Path(path).is_file():
+        raise ValueError(f"{path}: no such file")
+    data = base64.b64encode(Path(path).read_bytes()).decode("ascii")
+    return (
+        f'\n<button id="music" disabled data-music="{data}">Music: off</button>\n'
+        '<label>Music volume <input id="volume" type="range" min="0" max="1" step="0.05" value="0.5"></label>'
+    )
+
+
+def page(title, sounds, start, fastest, music=None):
     """The HTML of the page; sounds are (file, label) pairs, the first one is selected."""
     rows = [sound_row(path, label, i == 0) for i, (path, label) in enumerate(sounds)]
-    return PAGE.substitute(title=html.escape(title), sounds="\n".join(rows), start=start, fastest=fastest)
+    return PAGE.substitute(
+        title=html.escape(title), sounds="\n".join(rows), start=start, fastest=fastest,
+        music=music_controls(music) if music else "",
+    )
 
 
 def main(argv=None):
@@ -177,6 +222,7 @@ def main(argv=None):
         help="a sound to judge and its label; repeat it for each candidate",
     )
     parser.add_argument("--current", metavar="FILE", help="the sound the game has now, to compare")
+    parser.add_argument("--music", metavar="FILE", help="a game music track the user can loop under the sounds")
     parser.add_argument("--start", type=float, required=True, help="seconds between two plays at first")
     parser.add_argument("--fastest", type=float, required=True, help="shortest interval, in seconds")
     args = parser.parse_args(argv)
@@ -190,7 +236,7 @@ def main(argv=None):
         return 2
     sounds = args.candidate + ([[args.current, "Current sound"]] if args.current else [])
     try:
-        Path(args.output).write_text(page(args.title, sounds, args.start, args.fastest), encoding="utf-8")
+        Path(args.output).write_text(page(args.title, sounds, args.start, args.fastest, args.music), encoding="utf-8")
     except (ValueError, OSError) as error:
         print(error, file=sys.stderr)
         return 2

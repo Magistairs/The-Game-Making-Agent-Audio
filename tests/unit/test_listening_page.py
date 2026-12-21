@@ -74,6 +74,33 @@ def test_the_page_embeds_every_sound_and_loads_nothing(tmp_path):
     assert re.findall(r'\b(?:src|href)="([^"]*)"', text) == ["data:,"]
 
 
+def test_the_music_is_an_optional_track_that_is_off_when_the_page_opens(tmp_path):
+    without = build(tmp_path, "A")
+    (tmp_path / "theme.ogg").write_bytes(b"theme")
+    args = [str(tmp_path / "m.html"), "--title", "T", "--candidate", str(tmp_path / "0.wav"), "A",
+            "--music", str(tmp_path / "theme.ogg"), "--start", "0.5", "--fastest", "0.25"]
+    assert listening_page.main(args) == 0
+    text = (tmp_path / "m.html").read_text(encoding="utf-8")
+
+    assert 'id="music"' not in without and "data-music" not in without
+    music = re.search(r'<button id="music"([^>]*)>Music: off</button>', text)
+    assert base64.b64decode(re.search(r'data-music="([^"]*)"', music.group(1)).group(1)) == b"theme"
+    assert "disabled" in music.group(1) and "loop = true" in text and 'id="volume"' in text
+    assert "://" not in text
+
+
+def test_a_missing_music_file_is_named_and_nothing_is_written(tmp_path, capsys):
+    build(tmp_path, "A")
+    page, missing = tmp_path / "m.html", tmp_path / "gone.ogg"
+
+    args = [str(page), "--title", "T", "--candidate", str(tmp_path / "0.wav"), "A",
+            "--music", str(missing), "--start", "1", "--fastest", "1"]
+    assert listening_page.main(args) == 2
+
+    assert str(missing) in capsys.readouterr().err
+    assert not page.exists()
+
+
 def test_the_title_and_the_labels_are_escaped(tmp_path):
     text = build(tmp_path, '<b onclick="x">&')
 
