@@ -25,8 +25,9 @@ PAGE = Template("""<!DOCTYPE html>
 body { max-width: 32rem; margin: 0 auto; padding: 1rem; font: 1.1rem/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
 h1 { font-size: 1.4rem; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-label { display: flex; align-items: center; gap: .75rem; min-height: 3rem; border-bottom: 1px solid gray; }
-input { flex: none; width: 1.4rem; height: 1.4rem; }
+fieldset label { display: flex; align-items: center; gap: .75rem; min-height: 3rem; border-bottom: 1px solid gray; }
+input[type=radio] { flex: none; width: 1.4rem; height: 1.4rem; }
+#volume { width: 100%; }
 button { display: block; width: 100%; min-height: 3.5rem; margin-top: .75rem; font: inherit; }
 </style>
 </head>
@@ -48,7 +49,7 @@ const TICK_MS = 100;
 
 const context = new AudioContext();
 const element = (id) => document.getElementById(id);
-const choices = [...document.querySelectorAll("input")];
+const choices = [...document.querySelectorAll('input[name="sound"]')];
 const sounds = new Map();
 let chosen = choices[0];
 let interval = START;

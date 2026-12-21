@@ -16,7 +16,7 @@ globalThis.AudioContext = class {
   resume() {}
   decodeAudioData() { return Promise.resolve({ duration: 0.1 }); }
   createBufferSource() {
-    const play = { connect() {}, start(at) { play.at = at; starts.push(play); }, stop() { if (play.at > clock) play.cancelled = true; } };
+    const play = { connect() {}, start(at) { play.at = at; starts.push(play); }, stop() { play.stopped = true; if (play.at > clock) play.cancelled = true; } };
     return play;
   }
 };
@@ -26,8 +26,29 @@ const elements = { play: {}, speed: {}, reset: {}, cadence: {} };
 const choice = { dataset: { sound: "" } };
 globalThis.document = {
   getElementById: (id) => elements[id],
-  querySelectorAll: () => [choice],
+  // Any selector but the sound radios also catches the volume slider, as a loose "input" would.
+  querySelectorAll: (selector) => selector === 'input[name="sound"]' ? [choice] : [choice, elements.volume].filter(Boolean),
 };
+"""
+MUSIC = """
+elements.music = { dataset: { music: "" }, disabled: true, textContent: "Music: off" };
+elements.volume = { value: "0.5" };
+globalThis.AudioContext.prototype.createGain = () => ({ connect() {}, gain: {} });
+"""
+MUSIC_SCENARIO = """
+setImmediate(() => {
+  const loops = () => starts.filter((play) => play.loop);
+  const result = { enabled: !elements.music.disabled, loopsAtOpen: loops().length };
+  elements.music.onclick();
+  elements.play.onclick();
+  result.on = [elements.music.textContent, loops().length];
+  clock = 1;
+  tick();
+  result.sounds = starts.filter((play) => !play.loop).length > 1;
+  elements.music.onclick();
+  result.off = [elements.music.textContent, loops()[0].stopped];
+  console.log(JSON.stringify(result));
+});
 """
 SCENARIO = """
 setImmediate(() => {
@@ -85,8 +106,17 @@ def test_the_music_is_an_optional_track_that_is_off_when_the_page_opens(tmp_path
     assert 'id="music"' not in without and "data-music" not in without
     music = re.search(r'<button id="music"([^>]*)>Music: off</button>', text)
     assert base64.b64decode(re.search(r'data-music="([^"]*)"', music.group(1)).group(1)) == b"theme"
-    assert "disabled" in music.group(1) and "loop = true" in text and 'id="volume"' in text
+    assert "disabled" in music.group(1) and 'id="volume"' in text
     assert "://" not in text
+
+    script = re.search(r"<script>(.*)</script>", text, flags=re.S).group(1)
+    run = subprocess.run([tools.require("node"), "-"], input=BROWSER + MUSIC + script + MUSIC_SCENARIO,
+                         capture_output=True, encoding="utf-8")
+    assert run.returncode == 0, run.stderr
+    result = json.loads(run.stdout)
+    assert result["enabled"] and result["loopsAtOpen"] == 0
+    assert result["on"] == ["Music: on", 1] and result["sounds"]
+    assert result["off"] == ["Music: off", True]
 
 
 def test_a_missing_music_file_is_named_and_nothing_is_written(tmp_path, capsys):
