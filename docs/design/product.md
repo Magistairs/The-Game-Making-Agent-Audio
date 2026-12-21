@@ -156,7 +156,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   MIDI, then each instrument to a 32-bit float stem with FluidSynth (at most 4 stems at a time,
   fewer on a machine with fewer cores, since each FluidSynth process holds the whole SoundFont in
   memory). ffmpeg mixes the stems
-  (gain per instrument from the song's `MIX`), wraps the tail that rings past the end back
+  (gain per instrument from the song's `MIX`, stereo position from its `PAN`), wraps the tail that rings past the end back
   onto the start of the loop and exports an OGG at the `music` loudness target. The loop is
   measured, loop seam included, then written and recorded with the licence and attribution of
   its SoundFont, left empty when the SoundFont has none. A SoundFont without an entry gets one,
@@ -176,7 +176,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   above -1 dBTP, a loudness more than 2 LU from the category target (`ui` -20, `impact` -16,
   `music` -18 LUFS; not checked under 400 ms), leading or trailing silence below -60 dBFS
   longer than the category limit (0.1 s for SFX, 0.5 s for music), or a clicking loop seam.
-  Duration is reported, not checked. A layer is measured with no category target: true peak,
+  Duration is reported, not checked. For music it also prints the width (`side under mid`, in dB),
+  as information only, never a failure. A layer is measured with no category target: true peak,
   clipped runs, DC offset, loop seam, and a refusal when the whole file is silent (a layer may
   rest, so no silence length). `--describe` adds the shape of a sound effect in numbers
   ([describe.md](../describe.md)): attack, ring time, spectral centre and the energy in three
@@ -282,7 +283,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   `{layer name: [instruments]}`. `score.py` refuses an unknown instrument or one listed twice;
   `render_music.py` also requires every instrument in a layer, no empty layer and layer names
   in `a-z`, `0-9`, `_`, `-`. It writes, next to the full loop, one `<output name>-<layer>.ogg`
-  per layer with the same length, `MIX` gains and overall gain as the loop. A layered song and
+  per layer with the same length, `MIX` gains, `PAN` positions and overall gain as the loop. A layered song and
   its layers are encoded at Vorbis quality 10 (5 otherwise).
 - **Variants** (`VARIANTS` in the song file, see
   [score-format.md](../score-format.md#variants)): the tempo factor and the transposed variant

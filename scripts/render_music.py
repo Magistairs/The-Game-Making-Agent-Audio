@@ -124,6 +124,7 @@ def render_stems(midi, soundfont, folder):
 
 def balance(position):
     """The ffmpeg filter that places a stereo stem: -1 all left, 1 all right (the far side fades)."""
+    # FluidSynth stems are always stereo, so c0 and c1 exist.
     return f",pan=stereo|c0={min(1, 1 - position):g}*c0|c1={min(1, 1 + position):g}*c1"
 
 
