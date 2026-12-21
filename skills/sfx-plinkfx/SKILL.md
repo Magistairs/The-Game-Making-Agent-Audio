@@ -60,7 +60,8 @@ the shell expands the command first.
    (`ffplay -nodisp -autoexit "<file>"`). You cannot hear them: never say a sound is good.
 
    **To compare several sounds**, or a new sound with the current one of the game, build the
-   listening page with this script. Never write a page yourself, and add no music or other sound:
+   listening page with this script, never a page of your own. It plays each sound alone; hearing
+   it over the game's music or other sounds is fine too, if the user asks:
 
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_page.py" "<page>.html" --title "<title>" --candidate "<file>" "<label>" --candidate "<file>" "<label>" --current "<current sound>" --start 0.6 --fastest 0.33
