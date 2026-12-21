@@ -22,7 +22,7 @@ def fake_render(monkeypatch, content=b"new"):
         return 0
 
     monkeypatch.setattr(sfx_plinkfx, "make", make)
-    monkeypatch.setattr(measure, "measure", lambda path, loop, targets: (dict(VALUES), False))
+    monkeypatch.setattr(measure, "measure", lambda path, loop, targets, category: (dict(VALUES), False))
     return rendered
 
 
@@ -71,7 +71,7 @@ def test_a_song_rendered_with_an_unlicensed_soundfont_is_not_skipped(tmp_path, m
         return 0
 
     monkeypatch.setattr(render_music, "render", render)
-    monkeypatch.setattr(measure, "measure", lambda path, loop, targets: (dict(VALUES), False))
+    monkeypatch.setattr(measure, "measure", lambda path, loop, targets, category: (dict(VALUES), False))
     monkeypatch.setitem(VALUES, "integrated loudness", -18.0)
 
     assert rebuild.main([str(tmp_path), "--check"]) == 1

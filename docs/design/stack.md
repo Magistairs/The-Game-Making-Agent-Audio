@@ -89,7 +89,7 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
   sound with ffmpeg.
 - plinkfx levels its sounds on its own momentary loudness targets and keeps quiet reverb
   tails: `sfx_plinkfx.py` corrects gain and silence before `measure.py`.
-- One-shot `ui` and `impact` sounds are levelled on their maximum momentary loudness (BS.1770,
+- One-shot `ui`, `repeated` and `impact` sounds are levelled on their maximum momentary loudness (BS.1770,
   400 ms window; integrated loudness mostly measures the decay of a short hit), `music` and
   loops on integrated loudness. Nothing limits or compresses, so a very short transient
   (`step-metal` as `impact`) can still be held by the true peak limit under its target.
@@ -101,5 +101,12 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
   raised to the loudness target: render with `-O float`.
 - A loop cut at the end of the song loses what still rings there and clicks: render past the
   end (a later `end_of_track`) and mix that tail back onto the start.
-- ffmpeg `ebur128` gives no loudness under 400 ms (integrated reports -70 LUFS): do not pad
-  short sounds, skip the loudness check under 400 ms (true peak and silence still apply).
+- ffmpeg `ebur128` gives no loudness under 400 ms (integrated reports -70 LUFS): in `ui` and
+  `impact`, do not pad short sounds, skip the loudness check under 400 ms (true peak and
+  silence still apply). Padded, a sound reads quieter the shorter it is, and a very short one
+  cannot reach -20 or -16 LUFS under the true peak limit.
+- `repeated` (-24 LUFS) is the exception (`"pad_short"` in `measure_targets.json`): a one-shot
+  under 400 ms is measured a second time with 0.5 s of silence after it, and its loudness is
+  that of the window that holds the whole sound. Shots, hits and steps are mostly under 400 ms,
+  and without it they keep the level of their render, far above what was chosen by ear. The
+  target is low enough to be reached: the 22 ms `hover` gets there with a true peak of -4.7 dBTP.

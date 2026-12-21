@@ -127,9 +127,11 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   measuring the render twice, and when the two measurements differ it stops with exit 2, writes
   no sound, and keeps the raw WAV, both results and both ffmpeg logs in
   `.tgma/state/sfx-mismatch/<sound>/` of the project, never in a temporary destination), encodes the OGG with
-  ffmpeg, measures each file it keeps against the `ui` or `impact` target (and the loop seam
+  ffmpeg, measures each file it keeps against the `ui`, `repeated` or `impact` target (and the loop seam
   for a loop sound), then writes them to `assets/audio/` and records them as CC0-1.0 in the
-  licence manifest. `--format ogg|wav|both` (default `both`) chooses the files kept; the skill
+  licence manifest. It prints the shape of each sound (the lines of `--describe`) as
+  information, and the skill reads it against the request before the hand-over; `recipes.md`
+  of the skill says what a recipe field does and which change answers a remark. `--format ogg|wav|both` (default `both`) chooses the files kept; the skill
   passes `--format ogg` for a web game that loads OGG, so that a build copying `assets/` does
   not ship both. It never limits or compresses, so a peaky sound can still miss its targets: a
   sound that fails is not written, and the skill offers another one (or, for a recipe of the
@@ -176,8 +178,9 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   and stop), an inner silence longer than the category's `max_inner_silence_s` (0.2 s for SFX,
   which leaves room for the gap of a double beep; 1 s for music, one beat at 60 BPM; a shorter
   dip than 1 ms is a wave crossing zero), a true peak
-  above -1 dBTP, a loudness more than 2 LU from the category target (`ui` -20, `impact` -16,
-  `music` -18 LUFS; not checked under 400 ms), leading or trailing silence below -60 dBFS
+  above -1 dBTP, a loudness more than 2 LU from the category target (`ui` -20, `repeated` -24, `impact` -16,
+  `music` -18 LUFS; not checked under 400 ms, except in `repeated`, which measures a shorter
+  one-shot with silence added after it), leading or trailing silence below -60 dBFS
   longer than the category limit (0.1 s for SFX, 0.5 s for music), or a clicking loop seam.
   Duration is reported, not checked. For music it also prints the width (`side under mid`, in dB),
   as information only, never a failure. A layer is measured with no category target: true peak,
@@ -250,7 +253,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   interactive session, the skill offers to play it with `ffplay`, never giving a verdict.
   To compare several sounds, or a new sound with the game's current one, `sfx-plinkfx` builds
   a listening page (below) and, with a current sound, reports each candidate's difference in
-  maximum momentary loudness (in true peak under 0.4 s). `music-soundfont` and `music-adaptive` also report the
+  maximum momentary loudness (in true peak under 0.4 s outside `repeated`), its spectral centre and its high band. `music-soundfont` and `music-adaptive` also report the
   measured values and what to listen for, with the style and mood of the audio direction used
   (or that the project has none). `music-soundfont` also names the instruments, the SoundFont, the
   tempo and who chose the melody (the user or the agent), and `music-adaptive` asks the user to hear the layers alone

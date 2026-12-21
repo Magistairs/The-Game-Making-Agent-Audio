@@ -33,7 +33,7 @@ of every audio file and SoundFont.
 | `licence` | its licence; empty when nobody stated it (a SoundFont the plugin recorded itself): `check` reports it and `credits` lists it as a gap |
 | `attribution` | the credit the licence asks for, or empty |
 | `soundfonts` | only on a file rendered through SoundFonts: their `path` values |
-| `category` | optional: the category of `scripts/measure_targets.json` the file is measured against (`ui`, `impact`, `music`) |
+| `category` | optional: the category of `scripts/measure_targets.json` the file is measured against (`ui`, `repeated`, `impact`, `music`) |
 | `loop` | optional, `true` when the file loops; absent means it does not |
 
 `render_music.py` renders with a SoundFont that has no entry, or an empty licence. After a
@@ -101,7 +101,7 @@ that made it, and needs these keys:
 | Entry | Key | What it must hold |
 |---|---|---|
 | `sfx` | `source` | `plinkfx sound <name>` (catalogue name), or the path of a recipe `.json` file of the project |
-| `sfx` | `category` | `ui` or `impact` |
+| `sfx` | `category` | `ui`, `repeated` or `impact` |
 | `music` | `source` | the path of a song `.py` file of the project |
 | `music` | `category` | `music` |
 | `music` | `soundfonts` | exactly one SoundFont (its licence may be empty) |

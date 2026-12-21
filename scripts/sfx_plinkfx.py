@@ -1,6 +1,7 @@
 """Render a plinkfx sound into a project, correct its level and silence, measure it, record its CC0 licence.
 
 Exit code: 0 the sound is in the project, 1 it has a defect, 2 it could not be made.
+The shape of each sound (attack, ring, centre, bands) is printed with its measurements.
 A sound that fails is not written to the project; two differing measurements keep their evidence
 in <project>/.tgma/state/sfx-mismatch/.
 """
@@ -20,7 +21,7 @@ import tools
 
 OUTPUT_DIR = "assets/audio"
 CATALOGUE_PREFIX = "plinkfx sound "  # the source recorded for a catalogue sound
-CATEGORIES = ("ui", "impact")  # the sound effect targets of measure_targets.json
+CATEGORIES = ("ui", "repeated", "impact")  # the sound effect targets of measure_targets.json
 MISMATCH_DIR = ".tgma/state/sfx-mismatch"  # where the evidence of two differing measurements is kept
 OGG_QUALITY = "6"
 FORMATS = {"ogg": (".ogg",), "wav": (".wav",), "both": (".wav", ".ogg")}  # --format
@@ -51,15 +52,15 @@ def filter_wav(wav, filters, folder):
     output.replace(wav)
 
 
-def measure_twice(wav, targets, evidence):
+def measure_twice(wav, targets, evidence, category):
     """Measure a file twice: a suspected wrong measurement once gave a gain 7.7 dB off (issue 257).
 
     A gain or a cut is never made from a doubtful measurement. When the two differ, the raw
     file measured, both results and both ffmpeg logs are kept in a folder of `evidence`, named in the error.
     """
     logs = []
-    result, _ = measure.measure(wav, False, targets, False, logs)
-    again, _ = measure.measure(wav, False, targets, False, logs)
+    result, _ = measure.measure(wav, False, targets, False, logs, category)
+    again, _ = measure.measure(wav, False, targets, False, logs, category)
     if again != result:
         kept = Path(evidence) / wav.stem
         kept.mkdir(parents=True, exist_ok=True)
@@ -77,7 +78,7 @@ def measure_twice(wav, targets, evidence):
 def set_gain(wav, category, loop, folder, evidence):
     """Bring the loudness towards the target of the category, without passing the peak limit."""
     targets = measure.load_targets()
-    result = measure_twice(wav, targets, evidence)
+    result = measure_twice(wav, targets, evidence, category)
     loudness = result[measure.loudness_metric(category, loop)]
     # A sound too short to have a loudness only gets turned down if its peak is too high.
     wanted = 0 if loudness is None else targets["categories"][category]["loudness_lufs"] - loudness
@@ -90,7 +91,7 @@ def set_gain(wav, category, loop, folder, evidence):
 def trim_silence(wav, category, folder, evidence):
     """Cut the leading and trailing silence that is beyond the limit, with a fade at each cut."""
     targets = measure.load_targets()
-    result = measure_twice(wav, targets, evidence)
+    result = measure_twice(wav, targets, evidence, category)
     limit = targets["categories"][category]["max_silence_s"]
     start, end = (
         result[name] - limit * KEPT_SILENCE if result[name] > limit else 0
@@ -167,11 +168,14 @@ def make(project, sound, category, replace=False, suffixes=FORMATS["both"], take
                     "ffmpeg", "-nostdin", "-v", "error", "-i", wav.name, "-c:a", "libvorbis", "-q:a", OGG_QUALITY,
                     *BITEXACT, ogg.name, folder=folder,
                 )
+            # The shape of the take, once: information for whoever chooses, never a defect.
+            shape = ["--describe"]
             for file in (wav, ogg):
                 if file.suffix not in suffixes:
                     continue
                 print(f"{file.name}:", flush=True)
-                code = measure.main([str(file), "--category", category] + (["--loop"] if loop else []))
+                code = measure.main([str(file), "--category", category] + (["--loop"] if loop else []) + shape)
+                shape = []
                 if code:
                     if len(takes) > 1:
                         print(f"variant {target_name} failed: no variant was written")
