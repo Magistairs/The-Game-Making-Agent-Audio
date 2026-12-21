@@ -30,7 +30,7 @@ seconds, frequencies in Hz. A field left out keeps its default.
 | `bits`, `rate` | bit depth and sample rate reduction: grit, retro |
 | `vary`, `varyF`, `varyG` | spread between the takes of `--variants`: pitch in semitones (default 0.4), brightness in semitones, level per layer in dB |
 | `loop` | a seamless loop instead of a one-shot |
-| `gain`, `limit` | level and limiter of plinkfx. The script sets the final level from `--category`: to make a sound louder or quieter, change the category, not `gain` |
+| `gain`, `limit` | level and limiter of plinkfx. The script sets the final level from `--category`, so `gain` changes nothing there. Exception: a `ui` or `impact` one-shot under 0.4 s keeps the level of its render, so `gain` makes it louder or quieter, within the true peak limit |
 
 ## One layer per job
 
@@ -89,8 +89,8 @@ examples are changes to the catalogue `shotgun`.
 | too hard, clicks, aggressive, buzzing | Longer `a` (0.005 to 0.02), less `drive`, `square` or `saw` to `triangle` or `sine`, lower `q`, add `lp`, remove `bits` and `rate`. | longer `attack`, or smaller high band |
 | too long, blurry when it repeats | Shorten the `d` of the longest layer, lower the wet mix of `verb` (`d` 0.4 to 0.2 and `verb` wet 0.22 to 0.1: `ring` 0.62 to 0.41 s). | shorter `ring` |
 | too dry, flat, stuck to the ear | Add `verb` with a small wet mix (0.1 to 0.25), or a quiet tail layer. | longer `ring` |
-| tiring when it repeats | Shorter and darker first (the two rows above), then `--variants` with `varyF` 1 to 2 and `varyG` 1 to 1.5, and `--category repeated`. | shorter `ring`, smaller high band |
-| too loud, too quiet | The category of the render, and the volume the game plays it at. Not the recipe. | nothing: the shape does not hold the level |
+| tiring when it repeats | Shorter and darker first (the rows "too long" and "too high"), then `--variants` with `varyF` 1 to 2 and `varyG` 1 to 1.5, and `--category repeated`. | shorter `ring`, smaller high band |
+| too loud, too quiet | The category of the render, and the volume the game plays it at. The recipe `gain` only for a `ui` or `impact` one-shot under 0.4 s, which the category does not level. | nothing: the shape does not hold the level |
 | a toy, fake, not the right sound | The source is wrong, not a value: say that synthesis may not give this sound, and offer another source (a recording with a clear licence) instead of another round of values. | |
 
 After two rounds on the same remark without a candidate the user keeps, say so plainly and

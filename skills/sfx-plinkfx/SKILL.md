@@ -35,8 +35,10 @@ the shell expands the command first.
    `--category` picks the loudness target: `ui` (-20 LUFS) for interface sounds and quiet
    feedback, `repeated` (-24 LUFS) for a gameplay sound that plays many times in a row (shots,
    hits, footsteps) and must stay behind, `impact` (-16 LUFS) for a loud event that is rare.
-   Under 0.4 s a sound has no loudness in `ui` and `impact` and keeps the level of its render;
-   `repeated` levels it too. It writes `assets/audio/<name>.wav` and `.ogg` and
+   Under 0.4 s a sound has no loudness in `ui` and `impact` and keeps the level of its render.
+   `repeated` levels it too: it measures a short one-shot with silence added after it (the file
+   itself is not padded), because shots, hits and steps are mostly that short and would otherwise
+   stay far louder than wanted. It writes `assets/audio/<name>.wav` and `.ogg` and
    their entries in `audio-licences.json`. A loop sound also gets its seam checked.
    When the game is a web game that loads OGG, pass `--format ogg` so that only the OGG is written.
 
