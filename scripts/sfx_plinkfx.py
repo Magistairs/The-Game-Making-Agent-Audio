@@ -49,10 +49,22 @@ def filter_wav(wav, filters, folder):
     output.replace(wav)
 
 
+def measure_twice(wav, targets):
+    """Measure a file twice: one wrong measurement once gave a gain 7.7 dB off (issue 257).
+
+    A gain or a cut is never made from a doubtful measurement.
+    """
+    result, _ = measure.measure(wav, False, targets)
+    again, _ = measure.measure(wav, False, targets)
+    if again != result:
+        raise ValueError(f"{wav.name}: two measurements of the same file differ:\n{result}\n{again}")
+    return result
+
+
 def set_gain(wav, category, loop, folder):
     """Bring the loudness towards the target of the category, without passing the peak limit."""
     targets = measure.load_targets()
-    result, _ = measure.measure(wav, False, targets)
+    result = measure_twice(wav, targets)
     loudness = result[measure.loudness_metric(category, loop)]
     # A sound too short to have a loudness only gets turned down if its peak is too high.
     wanted = 0 if loudness is None else targets["categories"][category]["loudness_lufs"] - loudness
@@ -65,7 +77,7 @@ def set_gain(wav, category, loop, folder):
 def trim_silence(wav, category, folder):
     """Cut the leading and trailing silence that is beyond the limit, with a fade at each cut."""
     targets = measure.load_targets()
-    result, _ = measure.measure(wav, False, targets)
+    result = measure_twice(wav, targets)
     limit = targets["categories"][category]["max_silence_s"]
     start, end = (
         result[name] - limit * KEPT_SILENCE if result[name] > limit else 0

@@ -247,6 +247,23 @@ def test_peak_limit_blocks_the_target(tmp_path, monkeypatch, capsys):
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize("doubtful", [1, 3])  # the second measurement of the gain, then of the trim
+def test_a_doubtful_measurement_writes_nothing(tmp_path, monkeypatch, capsys, doubtful):
+    fake_tools(monkeypatch, CLEAN)
+    calls = []
+
+    def measurement(*args):
+        calls.append(args)
+        return CLEAN | ({"max momentary loudness": -24.0} if len(calls) == doubtful + 1 else {}), False
+
+    monkeypatch.setattr(measure, "measure", measurement)
+
+    assert sfx_plinkfx.main([str(tmp_path), "coin", "--category", "impact"]) == 2
+
+    assert "two measurements" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+
+
 @pytest.mark.parametrize("argv, expected", [(["--list"], ["plinkfx", "list"]), (["--list", "ui"], ["plinkfx", "list", "ui"])])
 def test_list_prints_the_catalogue(monkeypatch, capsys, argv, expected):
     commands = []
