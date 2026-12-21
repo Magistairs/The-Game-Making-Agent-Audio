@@ -29,8 +29,8 @@ character, newline included, or one of ``$ ` " \ ; & | < > ( )``, never put it i
 command: stop and ask the user to rename the file.
 
 1. **Write the song** as in steps 1 to 3 of
-   `${CLAUDE_PLUGIN_ROOT}/skills/music-soundfont/SKILL.md` (brief and choices, song file,
-   SoundFont). Its `MIX` balance and `PAN` positions apply too.
+   `${CLAUDE_PLUGIN_ROOT}/skills/music-soundfont/SKILL.md` (brief and choices, song file and
+   its lint, SoundFont). Its `MIX` balance and `PAN` positions apply too.
 2. **Declare what the game needs** next to `SONG`, only what was asked for (format: *Layers*
    and *Variants* in `${CLAUDE_PLUGIN_ROOT}/docs/score-format.md`):
 
@@ -81,6 +81,17 @@ takes about 0.4 MB per second in Web Audio: on a phone, load only what plays and
    or `VARIANTS`. The whole set has one SoundFont, `tempo` and `metre`: have the user choose
    them once, and only the rest per track. Write the songs for each other: the same key, or
    keys that can follow one another.
+
+   **One track first.** In an interactive session, write, lint and render the first track alone
+   (`tgma-audio:music-soundfont`) and have the user listen to it before you write the others:
+   a remark on the first (too high, a hole, the wrong instruments) applies to all of them, and
+   a set written whole is rewritten whole. Unattended, write the set, and say in the report
+   that nobody heard a track before the others were written.
+
+   **Tracks that differ.** Tracks that share their chords, instruments and rhythm are heard as
+   one track: give each its own melody, and change at least the instruments or the rhythm.
+   When the game only needs the same music to react (more tension, a boss), a layer over one
+   track does it better than another track: offer it.
 2. **Write the set file** (format and rules: *Track sets* in
    `${CLAUDE_PLUGIN_ROOT}/docs/score-format.md`). `switch_bars` sets how long the game may
    wait before it switches: 1 bar by default, more to keep musical phrases whole.
@@ -104,6 +115,7 @@ takes about 0.4 MB per second in Web Audio: on a phone, load only what plays and
    `scripts/measure.py --category music --loop` and recorded in the licence manifest. A failed
    check (exit 1) writes nothing: fix it as in step 4 above.
 4. **Hand over** as in step 5 above: each loop, the manifest and the preview of the switches.
+   Say what differs between the tracks (melody, instruments, rhythm).
 
 ### How a game switches tracks
 

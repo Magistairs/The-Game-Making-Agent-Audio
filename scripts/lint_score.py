@@ -19,6 +19,12 @@ LOW_CHORD_PITCH = "C3"
 MAX_REPEATED_BARS = 4
 # The same for the drum kit, which may hold one pattern for 16 bars.
 MAX_REPEATED_DRUM_BARS = 16
+# Share of the note time of an instrument that may lie at or above this pitch: a melody that
+# lives up there was refused by ear as shrill, and accepted an octave lower.
+HIGH_PITCH = "G5"
+MAX_HIGH_SHARE = 0.25
+# Bars in a row a drum kit may rest (a break): a longer rest is heard as a hole.
+MAX_SILENT_DRUM_BARS = 2
 
 # Semitones above the tonic of the major and of the natural minor scale.
 MAJOR = (0, 2, 4, 5, 7, 9, 11)
@@ -76,6 +82,33 @@ def out_of_key(instrument, notes, spans, key):
             f"out of key: {share * 100:.0f} % of the note time of `{instrument}` is outside "
             f"{tonic} {'minor' if minor else 'major'} {where(spans, outside)}"
         )
+
+
+def high_register(instrument, notes, spans):
+    limit = score.note_number(HIGH_PITCH)
+    high = [(start, end) for start, end, pitch, _ in notes if pitch >= limit]
+    share = sum(end - start for start, end in high) / sum(end - start for start, end, *_ in notes)
+    if share > MAX_HIGH_SHARE:
+        yield (
+            f"high register: {share * 100:.0f} % of the note time of `{instrument}` is at or "
+            f"above {HIGH_PITCH} {where(spans, high)}"
+        )
+
+
+def silent_drums(instrument, notes, spans, length):
+    """length is that of a bar, in ticks; the song ends with its last section."""
+    played = {bar for start, end, *_ in notes for bar in range(start // length, (end - 1) // length + 1)}
+    bars = -(-spans[-1][1] // length)
+    first = 0
+    for silent, group in itertools.groupby(bar not in played for bar in range(bars)):
+        count = len(list(group))
+        if silent and count > MAX_SILENT_DRUM_BARS:
+            time = (first * length, (first + count) * length)
+            yield (
+                f"silent drums: `{instrument}` plays nothing for {count} bars in a row, "
+                f"bars {first + 1} to {first + count} {where(spans, [time])}"
+            )
+        first += count
 
 
 def flat_velocity(melodic, spans):
@@ -155,9 +188,12 @@ def lint(song, midi):
         if not drums:  # the numbers of a drum kit are sounds, not pitches
             findings += out_of_key(instrument, notes, spans, song["key"])
             findings += low_chords(instrument, notes, spans)
+            findings += high_register(instrument, notes, spans)
             melodic[instrument] = notes
         limit = MAX_REPEATED_DRUM_BARS if drums else MAX_REPEATED_BARS
         findings += repeats(instrument, notes, spans, limit, bar)
+        if drums:
+            findings += silent_drums(instrument, notes, spans, bar)
     findings += flat_velocity(melodic, spans)
     return findings
 

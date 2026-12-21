@@ -242,12 +242,19 @@ python3 scripts/lint_score.py examples/night_walk.py
 It exits 0 without findings, 1 with findings (0 with `--report`) and 2 when the song cannot be
 loaded. It reports: note time outside the major or natural minor scale of `key`, flat
 velocity, chords in the low register (a root and its fifth alone are not reported), an
-instrument that plays nothing, and one bar repeated many times in a row (the bar of `metre`).
+instrument that plays nothing, one bar repeated many times in a row (the bar of `metre`), an
+instrument with more than a quarter of its note time at or above G5 (`high register`), and a
+drum kit that rests for more than 2 bars in a row (`silent drums`).
 Flat velocity is one finding for the whole song: it is reported only when every instrument
 with many notes keeps one single velocity (two such instruments may differ from each other).
 The drum kit is left out of it and has no pitch: only its repeats are checked, and whether it
-plays at all. The limits are the constants at the top of the script. A finding is a fact about
-the notes, which may be what the writer wants.
+plays at all, and its rests. The limits are the constants at the top of the script. A finding
+is a fact about the notes, which may be what the writer wants.
+
+The last two come from listening, in one game and one style (fast electronic music): a melody
+from E5 to C6 was refused as shrill and accepted an octave lower, and a track whose drums
+stopped was heard as having holes. A flute or a music box may live above G5, and a calm track
+may open without drums: keep such a finding when the style asks for it, and say so.
 
 ## Errors
 
