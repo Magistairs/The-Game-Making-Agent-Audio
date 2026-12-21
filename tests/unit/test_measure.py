@@ -57,6 +57,28 @@ def test_reports_every_measure(tmp_path, capsys):
         assert float(report[name].split()[0]) == pytest.approx(value, abs=0.5), name
 
 
+def test_music_reports_how_far_the_side_is_under_the_mid(tmp_path, capsys):
+    tone = sine(0.5, 1)
+    path = tmp_path / "stereo.wav"
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(2)
+        out.setsampwidth(2)
+        out.setframerate(RATE)
+        # Left at full level, right at half: mid is 0.75 of the tone, side 0.25 (9.5 dB under).
+        frames = (round(v * 32767 * gain) for v in tone for gain in (1, 0.5))
+        out.writeframes(array.array("h", frames).tobytes())
+
+    measure.main([str(path), "--category", "music"])
+    out = capsys.readouterr().out.splitlines()
+    assert dict(line.split(": ", 1) for line in out)["side under mid"] == "9.5 dB"
+
+    mono = write_wav(tmp_path / "mono.wav", tone)
+    measure.main([mono, "--category", "music"])
+    assert "side under mid: n/a (mono or silent)" in capsys.readouterr().out.splitlines()
+    measure.main([mono, "--category", "impact"])
+    assert "side under mid" not in capsys.readouterr().out
+
+
 def describe(capsys, path):
     """Exit code and output lines of a measure with and without --describe."""
     runs = []

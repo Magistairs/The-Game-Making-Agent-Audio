@@ -144,6 +144,23 @@ def seam(samples, channels, window):
         yield abs(data[0] - data[-1]) / 32768, max(steps, default=0) / 32768
 
 
+def side_under_mid(samples, channels):
+    """How far the side signal (L-R)/2 is under the mid signal (L+R)/2, in dB.
+
+    None for a mono or a silent file, inf when both channels are identical.
+    """
+    if channels != 2:
+        return None
+    left, right = samples[0::2], samples[1::2]
+    both = sum(map(operator.mul, left, right))
+    # (L+R)^2 and (L-R)^2 summed, with the 1/2 of each signal left out: it cancels in the ratio.
+    energy = sum(map(operator.mul, left, left)) + sum(map(operator.mul, right, right))
+    mid, side = energy + 2 * both, energy - 2 * both
+    if mid <= 0:
+        return None
+    return math.inf if side <= 0 else 10 * math.log10(mid / side)
+
+
 def fft(values, turns):
     """Radix-2 FFT of a power-of-two number of values; turns holds exp(-2πik/n) for k < n/2."""
     if len(values) == 1:
@@ -228,6 +245,7 @@ def measure(path, loop, targets, with_description=False):
         "clipped runs": clipped_runs(samples, channels, text),
         "dc offset": dc_offset(samples, channels),
         "longest inner silence": inner / rate,
+        "side under mid": side_under_mid(samples, channels),
     }
     clicks = False
     if loop:
@@ -281,6 +299,7 @@ UNITS = {
     "dc offset": "of full scale",
     "longest inner silence": "s",
     "loop seam jump": "of full scale",
+    "side under mid": "dB",
 }
 
 
@@ -399,6 +418,7 @@ def main(argv=None):
     for name in ("integrated loudness", "max momentary loudness"):
         if name != metric:
             del result[name]
+    width = result.pop("side under mid", None)
     for name, value in result.items():
         if value is None:  # only the loudness can be missing
             print(f"{name}: n/a (shorter than {MIN_LOUDNESS_S} s)")
@@ -406,6 +426,8 @@ def main(argv=None):
             print(f"{name}: {value}")
         else:
             print(f"{name}: {value:.3f} {UNITS[name]}")
+    if args.category == "music":  # information only: the width is never a defect
+        print(f"side under mid: {'n/a (mono or silent)' if width is None else f'{width:.1f} dB'}")
     failures = list(defects(result, clicks, targets["categories"][args.category], metric))
     for failure in failures:
         print(f"FAIL {failure}")

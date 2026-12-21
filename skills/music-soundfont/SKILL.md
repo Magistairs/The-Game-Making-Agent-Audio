@@ -110,6 +110,10 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
 
 5. **Balance** with a `MIX` dictionary in the song file, the gain of an instrument in dB (0
    when absent): `MIX = {"drums": -3, "lead": 2}`.
+   **Place** the instruments with a `PAN` dictionary, from -1 (left) to 1 (right), centre when
+   absent: `PAN = {"guitar": -0.5, "lead": 0.4}`. Keep the bass, the kick (the drums) and the lead
+   in the middle or close to it, and put parts that double each other apart, one on each side.
+   Without `PAN` every instrument is in the centre and the loop is close to mono.
 6. **Fix a failed check** (exit 1: nothing is written or recorded, so an older file of that name
    stays: look at the exit code before you hand over or reuse the file):
    - `true peak`: lower the gain of the loudest instrument, often the drums;
@@ -120,7 +124,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    to its absolute path (`[theme.ogg](file:///abs/path/theme.ogg)`; a bare URL is often not
    clickable in a terminal) and, in an interactive session, offer to play it
    (`ffplay -nodisp -autoexit -loop 2 "<file>"` to hear the seam). Report the measured values,
-   what to listen for (loop point, balance), and the chosen instruments (General MIDI name and
+   the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
+   check), what to listen for (loop point, balance, placement), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
    user or you), so that the user can ask for others. Name the style and
    mood of the direction used, or say that the project has no audio direction. If the user finds

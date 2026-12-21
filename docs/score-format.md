@@ -94,6 +94,18 @@ reads it, not the MIDI file.
 MIX = {"drums": -3, "lead": 2}
 ```
 
+Next to `MIX`, the file may define `PAN`: the position of an instrument in the stereo image, from
+-1 (left) to 1 (right), 0 (centre) when absent. It is written in the render, not in the MIDI
+file, and it is not an effect: a position of `p` keeps the near side as it is and turns the far
+side down by `|p|` (0.5 to the left: the right channel at half level). An unknown instrument, a
+value outside -1 to 1 or a value that is not a number is refused, and a song without `PAN`
+renders the same bytes as before. It applies to the loop, the layers (so they still sum to the
+loop), the variants and the tracks of a set. There is no position per drum of the kit.
+
+```python
+PAN = {"guitar": -0.5, "lead": 0.4}
+```
+
 ## Layers
 
 Next to `SONG`, the file may also define `LAYERS`: which instruments form which layer, as
