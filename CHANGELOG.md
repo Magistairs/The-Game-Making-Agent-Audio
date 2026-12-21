@@ -5,6 +5,34 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.5.0] - 2026-12-21
+
+The plugin is still a work in progress: expect changes.
+
+### Music
+
+- **Added:** a song can place each instrument from left to right with `PAN`. It applies to the
+  loop, its layers, its variants and the tracks of a set. A song without `PAN` keeps every
+  instrument in the centre, as before.
+- **Added:** `measure.py --category music` reports how wide the stereo image is (`side under mid`).
+  It is information, never a failed check.
+- **Changed:** the example rock action loop is rendered again with its guitar and lead placed apart.
+
+### Sound effects
+
+- **Added:** the listening page can play a track of the game's music under the compared sounds
+  (`--music`). The music is off when the page opens, and has its own volume.
+- **Changed:** `sfx-plinkfx` searches one category of the catalogue instead of listing all of it.
+- **Changed:** each sound is measured twice before its level and silence are corrected. If the two
+  measurements differ, nothing is written to your sounds, and the evidence is kept in
+  `.tgma/state/sfx-mismatch/` of the project.
+
+### Direction and review
+
+- **Added:** the `audio` skill, a guide to plan or review sound design, music and mixing. It makes
+  no audio file.
+- **Changed:** shorter skill descriptions, which say more clearly when to use each skill.
+
 ## [v0.4.0] - 2026-12-17
 
 The plugin is still a work in progress: expect changes.
@@ -121,6 +149,7 @@ A small update. The plugin is still a work in progress: expect changes.
 - **Changed:** Claude hands over audio files as clickable links to the OGG.
 - **Fixed:** the SoundFont download link for Windows.
 
+[v0.5.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.2.1...v0.3.0
 [v0.2.1]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/5f291eb...v0.2.1

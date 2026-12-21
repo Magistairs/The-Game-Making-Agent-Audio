@@ -60,7 +60,7 @@ From a plinkfx recipe of its own, CC0:
 [sword-clash.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/sword-clash.ogg),
 two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)).
 
-> **Status: early (0.4.0).** Three processes work: synthesised sound effects, SoundFont music
+> **Status: early (0.5.0).** Three processes work: synthesised sound effects, SoundFont music
 > and adaptive music.
 > Linux and Windows. Expect changes.
 
@@ -239,10 +239,10 @@ your project's `audio-licences.json` ([format](docs/licence-manifest.md)).
 - [Process sheet format](docs/process-sheet.md).
 - [Contributing](CONTRIBUTING.md): bugs, features, tests and pull requests.
 
----
-
-Made with [The Game Making Agent](https://github.com/Magistairs/The-Game-Making-Agent).
-
 ## Direction and review
 
 Use `/tgma-audio:audio` for planning or reviewing sound design, music, audio feedback or mixing. This guidance needs no asset generation.
+
+---
+
+Made with [The Game Making Agent](https://github.com/Magistairs/The-Game-Making-Agent).
