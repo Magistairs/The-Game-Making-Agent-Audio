@@ -217,10 +217,13 @@ def describe(samples, channels, rate, leading, threshold_dbfs):
     return lines + [f"{name}: {100 * sum(band) / total:.1f} %" for name, band in bands.items()]
 
 
-def measure(path, loop, targets, with_description=False):
+def measure(path, loop, targets, with_description=False, logs=None):
+    """With a list as `logs`, the raw ffmpeg log of this measurement is appended to it."""
     with tempfile.TemporaryDirectory() as folder:
         decoded = Path(folder) / "decoded.wav"
         log = run_ffmpeg(path, decoded)
+        if logs is not None:
+            logs.append(log)
         with wave.open(str(decoded), "rb") as audio:
             channels, rate = audio.getnchannels(), audio.getframerate()
             samples = array.array("h", audio.readframes(audio.getnframes()))

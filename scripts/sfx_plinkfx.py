@@ -1,7 +1,8 @@
 """Render a plinkfx sound into a project, correct its level and silence, measure it, record its CC0 licence.
 
 Exit code: 0 the sound is in the project, 1 it has a defect, 2 it could not be made.
-A sound that fails is not written to the project.
+A sound that fails is not written to the project; two differing measurements keep their evidence
+in <project>/.tgma/state/sfx-mismatch/.
 """
 
 import argparse
@@ -20,6 +21,7 @@ import tools
 OUTPUT_DIR = "assets/audio"
 CATALOGUE_PREFIX = "plinkfx sound "  # the source recorded for a catalogue sound
 CATEGORIES = ("ui", "impact")  # the sound effect targets of measure_targets.json
+MISMATCH_DIR = ".tgma/state/sfx-mismatch"  # where the evidence of two differing measurements is kept
 OGG_QUALITY = "6"
 FORMATS = {"ogg": (".ogg",), "wav": (".wav",), "both": (".wav", ".ogg")}  # --format
 # Kept under the true peak limit of measure.py: the Vorbis encoder can raise the peak a little.
@@ -49,10 +51,33 @@ def filter_wav(wav, filters, folder):
     output.replace(wav)
 
 
-def set_gain(wav, category, loop, folder):
+def measure_twice(wav, targets, evidence):
+    """Measure a file twice: a suspected wrong measurement once gave a gain 7.7 dB off (issue 257).
+
+    A gain or a cut is never made from a doubtful measurement. When the two differ, the raw
+    file measured, both results and both ffmpeg logs are kept in a folder of `evidence`, named in the error.
+    """
+    logs = []
+    result, _ = measure.measure(wav, False, targets, False, logs)
+    again, _ = measure.measure(wav, False, targets, False, logs)
+    if again != result:
+        kept = Path(evidence) / wav.stem
+        kept.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(wav, kept / wav.name)
+        (kept / "measurements.json").write_text(json.dumps([result, again], indent=2), encoding="utf-8")
+        for number, log in enumerate(logs, 1):
+            (kept / f"ebur128-{number}.log").write_text(log, encoding="utf-8")
+        raise ValueError(
+            f"{wav.name}: two measurements of the same file differ:\n{result}\n{again}\n"
+            f"evidence kept in {kept}"
+        )
+    return result
+
+
+def set_gain(wav, category, loop, folder, evidence):
     """Bring the loudness towards the target of the category, without passing the peak limit."""
     targets = measure.load_targets()
-    result, _ = measure.measure(wav, False, targets)
+    result = measure_twice(wav, targets, evidence)
     loudness = result[measure.loudness_metric(category, loop)]
     # A sound too short to have a loudness only gets turned down if its peak is too high.
     wanted = 0 if loudness is None else targets["categories"][category]["loudness_lufs"] - loudness
@@ -62,10 +87,10 @@ def set_gain(wav, category, loop, folder):
     filter_wav(wav, f"volume={gain:.2f}dB", folder)
 
 
-def trim_silence(wav, category, folder):
+def trim_silence(wav, category, folder, evidence):
     """Cut the leading and trailing silence that is beyond the limit, with a fade at each cut."""
     targets = measure.load_targets()
-    result, _ = measure.measure(wav, False, targets)
+    result = measure_twice(wav, targets, evidence)
     limit = targets["categories"][category]["max_silence_s"]
     start, end = (
         result[name] - limit * KEPT_SILENCE if result[name] > limit else 0
@@ -133,9 +158,10 @@ def make(project, sound, category, replace=False, suffixes=FORMATS["both"], take
             wav, ogg = (Path(folder) / (target_name + suffix) for suffix in (".wav", ".ogg"))
             option = [] if take is None else ["--variant", str(take - 1)]
             run("plinkfx", "render", sound, "-o", wav.name, *option, folder=folder)
-            set_gain(wav, category, loop, folder)
+            evidence = Path(project) / MISMATCH_DIR  # the project, never a temporary destination
+            set_gain(wav, category, loop, folder, evidence)
             if not loop:  # a cut would break the loop
-                trim_silence(wav, category, folder)
+                trim_silence(wav, category, folder, evidence)
             if ogg.suffix in suffixes:
                 run(
                     "ffmpeg", "-nostdin", "-v", "error", "-i", wav.name, "-c:a", "libvorbis", "-q:a", OGG_QUALITY,
