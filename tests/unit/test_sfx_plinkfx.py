@@ -252,16 +252,26 @@ def test_a_doubtful_measurement_writes_nothing(tmp_path, monkeypatch, capsys, do
     fake_tools(monkeypatch, CLEAN)
     calls = []
 
-    def measurement(*args):
-        calls.append(args)
+    def measurement(path, loop, targets, describe, logs):
+        calls.append(path)
+        logs.append(f"log {len(calls)}")
         return CLEAN | ({"max momentary loudness": -24.0} if len(calls) == doubtful + 1 else {}), False
 
     monkeypatch.setattr(measure, "measure", measurement)
 
     assert sfx_plinkfx.main([str(tmp_path), "coin", "--category", "impact"]) == 2
 
-    assert "two measurements" in capsys.readouterr().err
-    assert list(tmp_path.iterdir()) == []
+    error = capsys.readouterr().err
+    kept = tmp_path / sfx_plinkfx.MISMATCH_DIR / "coin"
+    assert "two measurements" in error
+    assert str(kept) in error
+    # The evidence outlives the temporary folder: the raw render, both results, both ffmpeg logs.
+    assert sorted(path.name for path in kept.iterdir()) == [
+        "coin.wav", "ebur128-1.log", "ebur128-2.log", "measurements.json",
+    ]
+    assert (kept / "coin.wav").read_bytes() == b"audio"
+    assert len(json.loads((kept / "measurements.json").read_text())) == 2
+    assert not (tmp_path / "assets").exists()
 
 
 @pytest.mark.parametrize("argv, expected", [(["--list"], ["plinkfx", "list"]), (["--list", "ui"], ["plinkfx", "list", "ui"])])
