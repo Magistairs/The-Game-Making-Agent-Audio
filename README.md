@@ -213,7 +213,7 @@ python3 scripts/picture.py <file> <output.png> [--against <other file>]
 
 # Write a page that repeats one sound at a rising cadence, to choose between candidates by ear
 # (--candidate is repeated; --start and --fastest are the seconds between two plays)
-python3 scripts/listening_page.py <page.html> --title <title> --candidate <file> <label> [--current <file>] --start 0.6 --fastest 0.33
+python3 scripts/listening_page.py <page.html> --title <title> --candidate <file> <label> [--current <file>] [--music <file>] --start 0.6 --fastest 0.33
 
 # Check that every audio file and SoundFont of a project has a licence entry
 python3 scripts/licences.py check <project>

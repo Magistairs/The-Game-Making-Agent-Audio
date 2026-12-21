@@ -77,6 +77,12 @@ Anti-pillars:
   entry skill that picks a process from the sheets (planned, not built yet).
 - A `setup` skill that checks the tools and SoundFonts of a project. It produces no audio, so
   it is not a process and has no sheet.
+- An `audio` skill (`/tgma-audio:audio`) of guidance for planning or reviewing a game's sound
+  design, music, audio feedback and mixing, in three guides (`sound-design.md`, `music.md`,
+  `mixing.md`). It renders nothing and calls no script, so it is not a process and has no sheet;
+  it is not the entry skill that picks a process.
+- Each skill's description starts with `Use when`, followed by the use case, and a unit test
+  checks it. The skills name each other with the plugin prefix (`tgma-audio:setup`).
 - Python scripts in `scripts/` render and measure (see [stack.md](stack.md)). Sources
   (recipes, scores) and outputs live in the project that uses the plugin (for example
   `audio/src/` and `assets/audio/`), with the licence manifest `audio-licences.json` at its
@@ -129,7 +135,9 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   unless `--replace` is given. `--variants N` (2 to 4) writes plinkfx takes of a repeated sound
   as `<name>-1` to `<name>-N`, all or none. `--list [category]` prints the pinned plinkfx catalogue (name,
   category, description), so that an agent under a command allowlist can pick a sound without
-  running plinkfx itself. It checks for Node.js before running plinkfx and gives its install
+  running plinkfx itself; the skill renders a known name directly, otherwise lists one category
+  (its list of category names must match the pinned plinkfx, a functional test checks it), and
+  keeps the unfiltered list for broad discovery. It checks for Node.js before running plinkfx and gives its install
   line when it is missing.
 - **`music-soundfont`** (`skills/music-soundfont/`, `scripts/render_music.py`): the skill
   first gathers the brief (style, use in the game, mood, approximate loop length, and whether
@@ -222,12 +230,23 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   its waveform above its spectrogram, with ffmpeg only, so that a change can be seen before it
   is heard. It never judges the sound (anti-pillar 1). It is a stand-alone script that the
   README documents: no skill calls it yet.
+- **Listening page** (`scripts/listening_page.py`): writes one HTML file with the sounds
+  embedded (`--candidate <file> <label>`, repeated, and optionally `--current <file>`), which
+  needs no network (its content security policy refuses every request). The user picks one
+  sound and plays it repeatedly, from `--start` seconds between two plays; "Speed up" shortens
+  the interval down to `--fastest`, the fastest cadence the game reaches, so that a sound that
+  repeats fast is judged at that cadence. It plays at a constant volume. `--music <file>` adds
+  one game music track that loops under the sounds, off when the page opens, with a volume
+  control; `sfx-plinkfx` adds it only when the user asks to hear the sounds over the game's mix.
+  The page is written outside the game's assets, never judges a sound (anti-pillar 1) and is not
+  a playback engine for the game (anti-pillar 2). `sfx-plinkfx` calls it; the README lists it.
 - **Setup** (`skills/setup`, `scripts/setup_check.py`): see *First use*.
 - **Hand-over** (every process skill): each output OGG is given as a Markdown link to its
   absolute `file://` path (a bare URL is often not clickable in a terminal) and, in an
   interactive session, the skill offers to play it with `ffplay`, never giving a verdict.
-  To compare several short sounds, `sfx-plinkfx` also gives one OGG that plays each three times
-  with short gaps, in a stated order. `music-soundfont` and `music-adaptive` also report the
+  To compare several sounds, or a new sound with the game's current one, `sfx-plinkfx` builds
+  a listening page (below) and, with a current sound, reports each candidate's difference in
+  maximum momentary loudness (in true peak under 0.4 s). `music-soundfont` and `music-adaptive` also report the
   measured values and what to listen for, with the style and mood of the audio direction used
   (or that the project has none). `music-soundfont` also names the instruments, the SoundFont, the
   tempo and who chose the melody (the user or the agent), and `music-adaptive` asks the user to hear the layers alone
