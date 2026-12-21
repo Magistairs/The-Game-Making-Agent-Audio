@@ -288,14 +288,14 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
 - **Variants** (`VARIANTS` in the song file, see
   [score-format.md](../score-format.md#variants)): the tempo factor and the transposed variant
   above, combinable. `render_music.py` renders each as its own loop,
-  `<output name>-<variant>.ogg`, without layers.
+  `<output name>-<variant>.ogg`, with the song's `MIX` and `PAN`, without layers.
 - **Track sets** (`SET` in a file of its own, read by `scripts/render_music.py`): for a game
   that switches between tracks on a bar line. `SET` holds `tempo`, `tracks` (`{track name: song
   file}`, relative to the set file) and optionally `metre` (4/4 by default), `key` (left out for
   a key per track) and `switch_bars` (a switch point every that many bars, 1 by default). Before
   anything is rendered, a track whose tempo, metre or key differs from the set, whose loop is
   not a whole number of bars, or that declares `LAYERS` or `VARIANTS` is refused. The whole set is
-  rendered through one SoundFont. Each track is rendered and measured as a full `music` loop, `<output name>-<track>.ogg`, and recorded in the
+  rendered through one SoundFont, each track with its own `MIX` and `PAN`. Each track is rendered and measured as a full `music` loop, `<output name>-<track>.ogg`, and recorded in the
   licence manifest; only if all of them pass, `-o` (a `.json` file) receives the set manifest:
   `sample_rate` and, per track, `file`, `loop_samples`, `tempo` and `switch_points` (samples from
   the loop start, each rounded on its own). It ships no switching logic (anti-pillar 2): the
@@ -449,8 +449,8 @@ Exit criteria:
 
 ## Trade-offs
 
-- **Simple mix by default.** ffmpeg sets a gain per instrument and the loudness target,
-  with no effects. A polished mix needs Reaper (optional) or the human.
+- **Simple mix by default.** ffmpeg sets a gain and a stereo position (`PAN`, a level per
+  channel, not a spatial effect) per instrument and the loudness target, with no effects. A polished mix needs Reaper (optional) or the human.
 - **Layer fidelity versus file size.** Layers only sum back to the loop as closely as the lossy
   Vorbis encoding allows, so a layered song and its layers are encoded at quality 10, about
   3 times larger than the quality 5 of a plain loop.
