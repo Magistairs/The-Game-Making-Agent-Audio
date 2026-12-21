@@ -204,6 +204,7 @@ SONG = {
 }
 MIX = {"bass": -6, "drums": -3}
 LAYERS = {"base": ["bass", "drums"], "lead": ["lead"]}
+PAN = {"bass": -0.5, "lead": 0.4}
 """
 
 
@@ -218,10 +219,11 @@ def write_stem(path, track):
     swells += [math.sin(math.pi * i / 24000) ** 2 for i in range(24000)]  # the tail
     values = (0.3 * s * math.sin(2 * math.pi * hertz * i / 48000) for i, s in enumerate(swells))
     with wave.open(str(path), "wb") as out:
-        out.setnchannels(1)
+        out.setnchannels(2)  # as FluidSynth renders: the same tone on both sides
         out.setsampwidth(2)
         out.setframerate(48000)
-        out.writeframes(array.array("h", (round(v * 32767) for v in values)).tobytes())
+        frames = (round(v * 32767) for v in values for _ in range(2))
+        out.writeframes(array.array("h", frames).tobytes())
 
 
 def decode(ogg):
@@ -257,10 +259,13 @@ def test_the_layers_sum_back_to_the_full_loop(monkeypatch, tmp_path):
     assert entries == {"font.sf2": None, **{f"assets/audio/{name}": None for name in names},
                        "assets/audio/loop.ogg": "music"}
     full, *layers = (decode(tmp_path / "assets/audio" / name) for name in names)
-    assert [len(samples) for samples in (full, *layers)] == [96000] * 3  # mono: one loop each
+    assert [len(samples) for samples in (full, *layers)] == [192000] * 3  # stereo: one loop each
     errors = [abs(sum(parts) - whole) for whole, *parts in zip(full, *layers)]
     peak = 20 * math.log10(max(errors) / 32768 or 1e-9)
     assert peak < -50, f"{peak:.1f} dBFS at sample {errors.index(max(errors))}"
+    # The lead sits at 0.4: the left channel keeps 0.6 of it, the right one all of it.
+    left, right = (sum(abs(s) for s in layers[1][side::2]) for side in (0, 1))
+    assert right / left == pytest.approx(1 / 0.6, rel=0.05)
 
 
 VARIED = LAYERED + 'VARIANTS = {"fast": {"tempo_factor": 1.25}, "low": {"transpose": -3}}\n'
@@ -356,6 +361,24 @@ def test_refuses_layers_and_variants_it_cannot_write(tmp_path, capsys, commands,
     assert message in capsys.readouterr().err
     assert commands == ([], [])
     assert not (tmp_path / "assets").exists()
+
+
+@pytest.mark.parametrize(
+    "pan, message",
+    [
+        ('{"oboe": 0.5}', "PAN: unknown instruments ['oboe']"),
+        ('{"lead": 1.5}', "PAN: 'lead': 1.5 is outside -1 (left) to 1 (right)"),
+        ('{"lead": "left"}', "PAN: 'lead': 'left' is not a number"),
+    ],
+)
+def test_refuses_a_position_it_cannot_apply(tmp_path, capsys, commands, pan, message):
+    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
+    (tmp_path / "song.py").write_text(f"{SONG}PAN = {pan}\n", encoding="utf-8")
+
+    assert render_music.main([".", *ARGS]) == 2
+
+    assert message in capsys.readouterr().err
+    assert commands == ([], [])
 
 
 def test_missing_song_names_the_full_path(tmp_path, capsys, commands):

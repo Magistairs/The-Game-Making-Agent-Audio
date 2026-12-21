@@ -30,7 +30,7 @@ command: stop and ask the user to rename the file.
 
 1. **Write the song** as in steps 1 to 3 of
    `${CLAUDE_PLUGIN_ROOT}/skills/music-soundfont/SKILL.md` (brief and choices, song file,
-   SoundFont). Its `MIX` balance applies too.
+   SoundFont). Its `MIX` balance and `PAN` positions apply too.
 2. **Declare what the game needs** next to `SONG`, only what was asked for (format: *Layers*
    and *Variants* in `${CLAUDE_PLUGIN_ROOT}/docs/score-format.md`):
 
