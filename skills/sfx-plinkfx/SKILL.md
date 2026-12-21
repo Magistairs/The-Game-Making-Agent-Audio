@@ -71,6 +71,9 @@ the shell expands the command first.
      Choose a title and labels without the characters that the rule on file names above forbids.
    - `--start` is the interval between two plays at first, in seconds (0.6 if nothing better is
      known), `--fastest` the shortest one that the game reaches.
+   - `--music "<file>"` adds one game music track that the user starts and stops on the page
+     (looping, off when the page opens, with a volume control). Add it only when the user asks
+     to hear the sounds over the game's mix; otherwise each sound is heard alone.
    - Prefer the WAV files: some phones cannot read OGG. Write the page to a temporary folder,
      never into the game's assets. It is one file with the sounds inside, so the user can open it
      on a computer or send it to a phone.
