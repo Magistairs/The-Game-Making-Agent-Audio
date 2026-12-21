@@ -1,7 +1,8 @@
 """Render a plinkfx sound into a project, correct its level and silence, measure it, record its CC0 licence.
 
 Exit code: 0 the sound is in the project, 1 it has a defect, 2 it could not be made.
-A sound that fails is not written to the project.
+A sound that fails is not written to the project; two differing measurements keep their evidence
+in <project>/.tgma/state/sfx-mismatch/.
 """
 
 import argparse
@@ -54,7 +55,7 @@ def measure_twice(wav, targets, evidence):
     """Measure a file twice: a suspected wrong measurement once gave a gain 7.7 dB off (issue 257).
 
     A gain or a cut is never made from a doubtful measurement. When the two differ, the raw
-    render, both results and both ffmpeg logs are kept in a folder of `evidence`, named in the error.
+    file measured, both results and both ffmpeg logs are kept in a folder of `evidence`, named in the error.
     """
     logs = []
     result, _ = measure.measure(wav, False, targets, False, logs)
@@ -157,7 +158,7 @@ def make(project, sound, category, replace=False, suffixes=FORMATS["both"], take
             wav, ogg = (Path(folder) / (target_name + suffix) for suffix in (".wav", ".ogg"))
             option = [] if take is None else ["--variant", str(take - 1)]
             run("plinkfx", "render", sound, "-o", wav.name, *option, folder=folder)
-            evidence = Path(destination) / MISMATCH_DIR
+            evidence = Path(project) / MISMATCH_DIR  # the project, never a temporary destination
             set_gain(wav, category, loop, folder, evidence)
             if not loop:  # a cut would break the loop
                 trim_silence(wav, category, folder, evidence)

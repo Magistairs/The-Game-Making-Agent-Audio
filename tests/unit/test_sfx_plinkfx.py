@@ -274,6 +274,26 @@ def test_a_doubtful_measurement_writes_nothing(tmp_path, monkeypatch, capsys, do
     assert not (tmp_path / "assets").exists()
 
 
+def test_the_evidence_stays_in_the_project_when_the_destination_is_elsewhere(tmp_path, monkeypatch):
+    fake_tools(monkeypatch, CLEAN)
+    calls = []
+
+    def measurement(path, loop, targets, describe, logs):
+        calls.append(path)
+        return CLEAN | ({"max momentary loudness": -24.0} if len(calls) == 2 else {}), False
+
+    monkeypatch.setattr(measure, "measure", measurement)
+    project, elsewhere = tmp_path / "project", tmp_path / "elsewhere"
+    project.mkdir()
+    elsewhere.mkdir()
+
+    with pytest.raises(ValueError):
+        sfx_plinkfx.make(str(project), "coin", "impact", destination=str(elsewhere))
+
+    assert (project / sfx_plinkfx.MISMATCH_DIR / "coin" / "coin.wav").exists()
+    assert list(elsewhere.iterdir()) == []
+
+
 @pytest.mark.parametrize("argv, expected", [(["--list"], ["plinkfx", "list"]), (["--list", "ui"], ["plinkfx", "list", "ui"])])
 def test_list_prints_the_catalogue(monkeypatch, capsys, argv, expected):
     commands = []
