@@ -11,7 +11,6 @@ A sound that fails is not written to the project. Nothing is downloaded: the use
 import argparse
 import json
 import math
-import re
 import shutil
 import sys
 import tempfile
@@ -21,7 +20,7 @@ import licences
 import measure
 import sfx_plinkfx
 import tools
-from sfx_plinkfx import BITEXACT, FORMATS, MISMATCH_DIR, OGG_QUALITY, OUTPUT_DIR
+from sfx_plinkfx import BITEXACT, FORMATS, NAME
 
 RECORDINGS_DIR = "audio/recordings"
 RECIPE_SUFFIX = ".layers.json"  # tells a recipe of layers from a plinkfx recipe
@@ -30,7 +29,6 @@ MAX_EXCERPT_S = 4.0
 MAX_DURATION_S = 10.0
 ENVELOPE_BLOCK = 64  # samples between two steps of an envelope: 1.3 ms
 SLIDE_S = 0.05  # time constant of the pitch slide of a thump
-NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")  # it becomes an argument of ffmpeg
 FFMPEG = ("ffmpeg", "-nostdin", "-v", "error")
 
 
@@ -177,43 +175,41 @@ def render(project, recipe, category, replace=False, suffixes=FORMATS["both"], d
     if not replace:
         sfx_plinkfx.check_overwrite(project, name, source, suffixes)
     with tempfile.TemporaryDirectory() as folder:
-        wav, ogg = (Path(folder) / (name + suffix) for suffix in (".wav", ".ogg"))
+        wav = Path(folder) / (name + ".wav")
         command, recordings = mix_command(root, content, wav.name)
         licence, attribution = licence_of(project, recordings)
         sfx_plinkfx.run(*command, folder=folder)
-        evidence = Path(project) / MISMATCH_DIR
-        sfx_plinkfx.set_gain(wav, category, False, folder, evidence)
-        sfx_plinkfx.trim_silence(wav, category, folder, evidence)
-        if ogg.suffix in suffixes:
-            sfx_plinkfx.run(
-                *FFMPEG, "-i", wav.name, "-c:a", "libvorbis", "-q:a", OGG_QUALITY, *BITEXACT, ogg.name,
-                folder=folder,
-            )
-        files = [file for file in (wav, ogg) if file.suffix in suffixes]
-        shape = ["--describe"]  # once: information for whoever chooses, never a defect
-        for file in files:
-            print(f"{file.name}:", flush=True)
-            code = measure.main([str(file), "--category", category, *shape])
-            if code:
-                return code
-            shape = []
-        licences.load(destination)  # a broken manifest must fail before a file is in the project
-        output = Path(destination) / OUTPUT_DIR
-        output.mkdir(parents=True, exist_ok=True)
-        for file in files:
-            target = output / file.name
-            shutil.move(file, target)
-            licences.add(destination, target.absolute(), "sfx", source, licence, attribution, category=category)
-            print(f"added {target}")
+        files, code = sfx_plinkfx.finish(wav, category, False, folder, project, suffixes)
+        if code:
+            return code
+        sfx_plinkfx.publish(files, destination, source, licence, category, attribution)
     return 0
 
 
-def excerpt(project, recording, name, start, length, source, licence, attribution, replace):
+def read_credits(file):
+    """The source, licence and credit of a recording, as written in a JSON file.
+
+    Third parties write these texts: in a file, no shell ever expands them.
+    """
+    try:
+        content = json.loads(Path(file).read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ValueError(f"{file}: not valid JSON ({error})") from None
+    keys = ("source", "licence", "attribution")
+    if not (isinstance(content, dict) and set(content) <= set(keys)
+            and all(isinstance(value, str) for value in content.values())):
+        raise ValueError(f"{file}: not a JSON object of texts with the keys {', '.join(keys)} only")
+    source, licence, attribution = (content.get(key, "") for key in keys)
+    if not (source.strip() and licence.strip()):
+        raise ValueError(f"{file}: source and licence cannot be empty")
+    return source, licence, attribution
+
+
+def excerpt(project, recording, name, start, length, credits, replace):
     """Cut a part of a recording into the project, as mono 16-bit, and record its licence."""
     if not NAME.fullmatch(name):
         raise ValueError(f"{name}: name the excerpt with letters, digits, - and _ only")
-    if not (source.strip() and licence.strip()):
-        raise ValueError("--source and --licence cannot be empty")
+    source, licence, attribution = read_credits(credits)
     if not Path(recording).is_file():
         raise ValueError(f"{recording}: file missing")
     licences.load(project)  # a broken manifest must fail before a file is in the project
@@ -246,9 +242,10 @@ def main(argv=None):
     cutting.add_argument("name", help=f"name of the excerpt, written as {RECORDINGS_DIR}/<name>.wav")
     cutting.add_argument("--start", type=float, default=0.0, help="where the excerpt starts, in seconds")
     cutting.add_argument("--length", type=float, default=2.0, help="its length in seconds (default 2)")
-    cutting.add_argument("--source", required=True, help="where the recording comes from: pack, URL")
-    cutting.add_argument("--licence", required=True, help="its licence, for example CC0-1.0")
-    cutting.add_argument("--attribution", default="", help="the credit the licence asks for")
+    cutting.add_argument(
+        "--credits", required=True,
+        help='JSON file: {"source": "pack, URL", "licence": "CC0-1.0", "attribution": "credit asked for, if any"}',
+    )
     cutting.add_argument("--replace", action="store_true", help="overwrite an excerpt of that name")
     rendering = commands.add_parser("render", help="mix the layers of a recipe into the project")
     rendering.add_argument("project", help="folder of the game project")
@@ -267,7 +264,7 @@ def main(argv=None):
                 parser.error(f"--start is from 0, --length from 0.02 to {MAX_EXCERPT_S}")
             return excerpt(
                 args.project, args.recording, args.name, args.start, args.length,
-                args.source, args.licence, args.attribution, args.replace,
+                args.credits, args.replace,
             )
         return render(args.project, args.recipe, args.category, args.replace, FORMATS[args.format])
     except (tools.MissingTool, ValueError, OSError) as error:

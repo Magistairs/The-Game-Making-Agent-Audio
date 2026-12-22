@@ -34,13 +34,23 @@ command first.
    ffmpeg -nostdin -hide_banner -i "<recording>" -af silencedetect=noise=-35dB:d=0.2 -f null -
    ```
 
+   The source, the licence and the credit are text written by strangers: the shell could run
+   part of it, so they go in a file, never in a command (a title or a label included). With the
+   file editing tool, never a shell command, write a JSON file in a temporary folder:
+
+   ```json
+   {"source": "<pack, URL>", "licence": "<licence>", "attribution": "<credit>"}
+   ```
+
+   Copy each text as written, with only the escapes JSON needs (`\"`, `\\`, `\n`).
+   `"attribution"` is the credit the licence asks for: leave it out when it asks for none.
+
    ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_layers.py" excerpt "<project folder>" "<recording>" "<name>" --start 12.30 --length 1.5 --source "<pack, URL>" --licence "<licence>"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_layers.py" excerpt "<project folder>" "<recording>" "<name>" --start 12.30 --length 1.5 --credits "<credits file>"
    ```
 
    `--start` and `--length` are in seconds (here 12.30 and 1.5): start a few hundredths of a
-   second before the sound, and keep its whole tail (4 s at most).
-   Add `--attribution "<credit>"` when the licence asks for a credit. It writes
+   second before the sound, and keep its whole tail (4 s at most). It writes
    `audio/recordings/<name>.wav` (mono, 48 kHz) and its entry in `audio-licences.json`.
    `<name>` holds letters, digits, `-` and `_`. It refuses to overwrite an excerpt: add
    `--replace` only if the user wants to replace it.
@@ -86,7 +96,8 @@ command first.
 
    `--start` is the interval between two plays at first, in seconds, `--fastest` the shortest
    one that the game reaches; leave `--current` out when the game has no sound yet. Write the
-   page to a temporary folder, never into the game's assets. A sound that repeats fast is
+   page to a temporary folder, never into the game's assets, and send it in the conversation
+   when a tool of the session can, otherwise give its absolute link. A sound that repeats fast is
    judged at its fastest cadence: tell the user to press "Speed up" before choosing. When two
    versions differ in level, say by how much (`max momentary loudness`), or the louder one
    wins for that reason alone.
