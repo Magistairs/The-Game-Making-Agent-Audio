@@ -21,7 +21,7 @@ import wave
 import zlib
 from pathlib import Path
 
-import licences
+import audio_files
 import tools
 
 TARGETS_FILE = Path(__file__).with_name("measure_targets.json")
@@ -368,10 +368,10 @@ def category_line(category, files):
 def measure_all(project, targets):
     """Measure each sound of the manifest that has a category, and compare those of a category."""
     root = Path(project)
-    if not (root / licences.MANIFEST).is_file():
-        print(f"{project}: no {licences.MANIFEST}", file=sys.stderr)
+    if not audio_files.manifest_file(root).is_file():
+        print(f"{project}: no {audio_files.MANIFEST}", file=sys.stderr)
         return 2
-    entries, broken = licences.readable_entries(root)
+    entries, broken = audio_files.readable_entries(root)
     for line in broken:
         print(line, file=sys.stderr)
     rows = [("path", "category", "duration", "loudness", "true peak", "defects")]
@@ -433,7 +433,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--all", metavar="PROJECT",
-        help="measure every sound of the project's licence manifest, instead of one file",
+        help="measure every sound of the project's audio manifest, instead of one file",
     )
     args = parser.parse_args(argv)
     if args.all is not None:

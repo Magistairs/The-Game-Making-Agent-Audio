@@ -1,6 +1,6 @@
 ---
 name: sfx-plinkfx
-description: Use when making a synthesised sound effect such as a UI click, hit, coin or jump. Render a plinkfx sound or recipe to WAV and OGG, measure it and record its CC0 licence. No API key.
+description: Use when making a synthesised sound effect such as a UI click, hit, coin or jump. Render a plinkfx sound or recipe to WAV and OGG, measure it and record it in the project. No API key.
 ---
 
 # Sound effects through plinkfx
@@ -39,7 +39,7 @@ the shell expands the command first.
    `repeated` levels it too: it measures a short one-shot with silence added after it (the file
    itself is not padded), because shots, hits and steps are mostly that short and would otherwise
    stay far louder than wanted. It writes `assets/audio/<name>.wav` and `.ogg` and
-   their entries in `audio-licences.json`. A loop sound also gets its seam checked.
+   their entries in `audio-files.json`. A loop sound also gets its seam checked.
    When the game is a web game that loads OGG, pass `--format ogg` so that only the OGG is written.
 
    For a sound the game plays many times in a row (footsteps, hits, shots, UI ticks), add
@@ -62,7 +62,7 @@ the shell expands the command first.
    to the project. Tell the user which check failed, and offer another sound (or, for a recipe
    of the project, a change to it). Never change the targets or process the audio further to
    make it pass. Exit code 2 means the sound could not be made: report the message. The script
-   refuses this way to overwrite a sound that `audio-licences.json` records from another
+   refuses this way to overwrite a sound that `audio-files.json` records from another
    source: add `--replace` only if the user wants to replace that sound.
 
 4. Ask the user to listen to the OGG file, as a Markdown link to its absolute path

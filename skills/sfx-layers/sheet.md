@@ -2,7 +2,7 @@
 
 ## Run mode
 
-human step: the user brings the recordings and states the source and the licence of each.
+human step: the user brings the recordings.
 Once the excerpts are in the project, cutting, mixing and measuring run unattended with
 ffmpeg. Listening to the result stays with the human.
 
@@ -11,12 +11,6 @@ ffmpeg. Listening to the result stays with the human.
 Free, no API key, no account. It renders on the machine, without network, and downloads
 nothing. Each excerpt stays in the game repository: about 96 kB per second, 4 s at most (three
 weapon sounds of one game used six excerpts, 755 kB).
-
-## Output licence
-
-That of the recordings: a sound takes the licences of every recording it uses, joined with
-`AND`, and their credits. The user states them when an excerpt is cut, and a recording without
-a licence in `audio-licences.json` stops the render. The synthesised layers add no licence.
 
 ## Styles covered
 

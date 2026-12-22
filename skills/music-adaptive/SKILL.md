@@ -1,6 +1,6 @@
 ---
 name: music-adaptive
-description: Use when composing adaptive or interactive music with layers to stack or fade, faster, slower or transposed loop variants, or tracks that switch on a bar line. Measure each OGG and record its licence.
+description: Use when composing adaptive or interactive music with layers to stack or fade, faster, slower or transposed loop variants, or tracks that switch on a bar line. Measure each OGG and record it in the project.
 ---
 
 # Adaptive music: layers, variants and track sets
@@ -114,7 +114,7 @@ takes about 0.4 MB per second in Web Audio: on a phone, load only what plays and
    ```
 
    It writes `run.json` and one `run-<track>.ogg` per track, each checked with
-   `scripts/measure.py --category music --loop` and recorded in the licence manifest. A failed
+   `scripts/measure.py --category music --loop` and recorded in `audio-files.json`. A failed
    check (exit 1) writes nothing: fix it as in step 4 above.
 4. **Hand over** as in step 5 above: each loop, the manifest and the preview of the switches.
    Say what differs between the tracks (melody, instruments, rhythm).

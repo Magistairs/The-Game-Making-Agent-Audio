@@ -1,4 +1,4 @@
-"""Render a plinkfx sound into a project, correct its level and silence, measure it, record its CC0 licence.
+"""Render a plinkfx sound into a project, correct its level and silence, measure it, record it.
 
 Exit code: 0 the sound is in the project, 1 it has a defect, 2 it could not be made.
 The shape of each sound (attack, ring, centre, bands) is printed with its measurements.
@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-import licences
+import audio_files
 import measure
 import tools
 
@@ -136,15 +136,15 @@ def finish(wav, category, loop, folder, project, suffixes):
     return files, 0
 
 
-def publish(files, destination, source, licence, category, attribution="", loop=False):
-    """Move the finished sounds into the destination and record their licence."""
-    licences.load(destination)  # a broken manifest must fail before a file is in the project
+def publish(files, destination, source, category, loop=False):
+    """Move the finished sounds into the destination and record them."""
+    audio_files.load(destination)  # a broken manifest must fail before a file is in the project
     output = Path(destination) / OUTPUT_DIR
     output.mkdir(parents=True, exist_ok=True)
     for file in files:
         target = output / file.name
         shutil.move(file, target)
-        licences.add(destination, target.absolute(), "sfx", source, licence, attribution, category=category, loop=loop)
+        audio_files.add(destination, target.absolute(), "sfx", source, category=category, loop=loop)
         print(f"added {target}")
 
 
@@ -166,7 +166,7 @@ def check_overwrite(project, name, source, suffixes):
     """Refuse to replace a sound of the project that the manifest records from another source."""
     root = Path(project)
     targets = [root / OUTPUT_DIR / (name + suffix) for suffix in suffixes]
-    for entry in licences.load(project):
+    for entry in audio_files.load(project):
         recorded = root / entry["path"]
         # samefile, not the names: on Windows and macOS, Coin.wav is coin.wav.
         if entry.get("source") != source and recorded.exists():
@@ -204,7 +204,7 @@ def make(project, sound, category, replace=False, suffixes=FORMATS["both"], take
                     print(f"variant {target_name} failed: no variant was written")
                 return code
             files += finished
-        publish(files, destination, source, "CC0-1.0", category, loop=bool(loop))
+        publish(files, destination, source, category, loop=bool(loop))
     return 0
 
 
