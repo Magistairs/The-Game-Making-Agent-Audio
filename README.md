@@ -201,6 +201,9 @@ python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|rep
 python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> --source <pack, URL> --licence <licence>
 python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category ui|repeated|impact
 
+# Print the notes of a recording of one voice (limits: docs/hum-notes.md)
+python3 scripts/hum_notes.py <recording> --tempo <bpm> [--transpose <semitones>]
+
 # Render a song to an OGG loop
 python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <loop.ogg>
 
