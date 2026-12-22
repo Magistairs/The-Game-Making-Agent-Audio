@@ -101,5 +101,6 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
   raised to the loudness target: render with `-O float`.
 - A loop cut at the end of the song loses what still rings there and clicks: render past the
   end (a later `end_of_track`) and mix that tail back onto the start.
-- ffmpeg `ebur128` gives no loudness under 400 ms (integrated reports -70 LUFS): do not pad
-  short sounds, skip the loudness check under 400 ms (true peak and silence still apply).
+- ffmpeg `ebur128` gives no loudness under 400 ms (integrated reports -70 LUFS): skip the loudness
+  check there (true peak and silence still apply). Only a `pad_short` category (`repeated`) is
+  measured with silence added after the sound; never pad the file itself.

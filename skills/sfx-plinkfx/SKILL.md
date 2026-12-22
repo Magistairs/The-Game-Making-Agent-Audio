@@ -86,8 +86,8 @@ the shell expands the command first.
      (looping, off when the page opens, with a volume control). Add it only when the user asks
      to hear the sounds over the game's mix; otherwise each sound is heard alone.
    - Prefer the WAV files: some phones cannot read OGG. Write the page to a temporary folder,
-     never into the game's assets. It is one file with the sounds inside, so the user can open it
-     on a computer or send it to a phone.
+     never into the game's assets. It is one file with the sounds inside: send it in the
+     conversation when a tool of the session can, otherwise give its absolute link.
 
    With a current sound, measure it and each candidate with the category of step 2, and report for
    each candidate the difference in `max momentary loudness`, in LU (candidate minus current).
