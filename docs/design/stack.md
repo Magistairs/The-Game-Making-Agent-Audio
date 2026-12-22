@@ -71,9 +71,9 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
   the install line on failure. Never download anything while rendering.
 - Generated audio (WAV, OGG) in tests goes to a temporary folder, never into the repository.
 - SoundFonts are never committed: they are installed by the human and listed in
-  `audio-licences.json`.
-- Every process script records each file it produces with `licences.add`, and the SoundFonts it
-  used ([licence-manifest.md](../licence-manifest.md)).
+  `audio-files.json`.
+- Every process script records each file it produces with `audio_files.add`, and the SoundFonts it
+  used ([audio-files.md](../audio-files.md)).
 - A process fact or pitfall goes in its `skills/<process>/SKILL.md`, a script's flags and limits
   in its skill or `docs/<name>.md`. Feature PRs leave this file, `product.md` and `tests.md` (in
   `docs/design/`) to the designer's sync PR, which records merged work: parallel PRs conflict on them.
