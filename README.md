@@ -62,8 +62,8 @@ two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)), and
 [shotgun-low.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/shotgun-low.ogg),
 a low, short shot made to repeat ([recipe](examples/sfx/shotgun-low.json)).
 
-> **Status: early (0.4.0).** Three processes work: synthesised sound effects, SoundFont music
-> and adaptive music.
+> **Status: early (0.4.0).** Four processes work: synthesised sound effects, sound effects from layers of
+> recordings, SoundFont music and adaptive music.
 > Linux and Windows. Expect changes.
 
 ## What it does
@@ -74,6 +74,7 @@ it. A process is a Claude Code skill plus scripts:
 | Process | Makes | Needs | Output licence |
 |---|---|---|---|
 | `sfx-plinkfx` | sound effects synthesised by [plinkfx](https://github.com/maximilianfeix/plinkfx): interface, pickups, jumps, hits, explosions, magic... | ffmpeg, Node.js | CC0, no credit needed |
+| `sfx-layers` | sound effects that need the grain of a recording (gunshots, explosions, heavy impacts): excerpts of recordings you bring, mixed with a synthesised low end and bands of noise from a recipe | ffmpeg, your recordings | that of your recordings |
 | `music-soundfont` | instrumental music loops: Claude writes the song as Python, which is rendered to MIDI, then to one stem per instrument through a SoundFont, then mixed | FluidSynth, ffmpeg, mido, a SoundFont | that of the SoundFont |
 | `music-adaptive` | from one song: the full loop, layers your game can stack or fade, and faster or transposed variants; or, from one song per track, a track set your game switches between on a bar line | same as `music-soundfont` | that of the SoundFont |
 
@@ -81,7 +82,8 @@ Another skill, `setup`, checks what is missing and tells you how to install it.
 
 Every process:
 
-- **runs locally and for free**: no API key, no account, no network once installed;
+- **runs locally and for free**: no API key, no account, no network once installed, and
+  nothing is downloaded;
 - **measures its output** (true peak, loudness, leading and trailing silence, loop seam) and
   refuses to write a file that fails. Sound effects are corrected first (gain, silence trim);
 - **records** every file it writes, and every SoundFont it used, in `audio-licences.json` at the
@@ -96,7 +98,8 @@ What it does not do:
 
 - **It cannot listen.** Measurements catch technical defects, not bad taste: listen to every
   sound before you ship it. The plugin never claims that a sound is good.
-- No voice or text-to-speech, no realistic foley or recordings yet.
+- No voice or text-to-speech. No recordings of its own: `sfx-layers` works on the ones you
+  bring, with their licence.
 - No audio engine for your game: it makes files, your game plays them.
 - It never installs anything by itself: it tells you what to install.
 
@@ -192,6 +195,11 @@ python3 scripts/sfx_plinkfx.py --list [category]
 # Render a plinkfx sound effect into <project>/assets/audio/: a catalogue name, or a recipe
 # .json file of the project (path relative to <project>)
 python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|repeated|impact [--variants 1-4]
+
+# Cut an excerpt of a recording into <project>/audio/recordings/, then mix a recipe of layers
+# (<name>.layers.json, path relative to <project>) into <project>/assets/audio/
+python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> --source <pack, URL> --licence <licence>
+python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category ui|repeated|impact
 
 # Render a song to an OGG loop
 python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <loop.ogg>

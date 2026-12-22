@@ -1,4 +1,4 @@
-"""Build a sound effect from layers: excerpts of recordings, a synthesised low end, bands of noise (prototype).
+"""Build a sound effect from layers: excerpts of recordings, a synthesised low end, bands of noise.
 
 excerpt: cut the part of a recording that a sound needs into <project>/audio/recordings/ and
 record its source and licence. render: mix the layers of a recipe <name>.layers.json, correct the

@@ -134,3 +134,9 @@ the shell expands the command first.
 
    Ask the user to listen (step 4), change the recipe from what they say, and render again
    after each round. The recipe is the source of the sound: keep it committed.
+
+   A recipe that has the measures of the chosen sound can still be heard as worse: on a far
+   shot and an explosion of one game, the owner preferred a mix of recordings to a recipe with
+   the same bands, `ring` and `centre`. When the user still finds a shot, an explosion or a
+   heavy impact artificial after two rounds, offer the `sfx-layers` process, which builds the
+   sound from recordings that the user brings.
