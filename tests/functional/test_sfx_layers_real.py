@@ -3,7 +3,7 @@
 import json
 import subprocess
 
-import licences
+import audio_files
 import rebuild
 import sfx_layers
 import tools
@@ -40,7 +40,7 @@ def test_a_layered_sound_is_made_the_same_twice_and_rebuilt(tmp_path, capsys):
 
     for name, content in first.items():
         assert (project / "assets" / "audio" / name).read_bytes() == content
-    assert licences.check(project) == []
+    assert audio_files.check(project) == []
     capsys.readouterr()
     assert rebuild.main([str(project), "--check"]) == 0
     assert capsys.readouterr().out.splitlines() == ["assets/audio/boom.ogg: same", "assets/audio/boom.wav: same"]

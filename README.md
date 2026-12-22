@@ -10,7 +10,7 @@ process. **The request was only a genre and a use**: "music for a cozy sailing g
 loop, an epic one to break the monotony, and an action one for tense moments". Nobody wrote,
 chose or corrected a melody, an instrument, a tempo or a mix: Claude picked them all.
 **All 24 use one free General MIDI SoundFont**,
-MuseScore_General (MIT, parts PD or CC0; [credits](examples/audio-licences.json)).
+MuseScore_General (MIT, parts PD or CC0; [credits](examples/audio-files.json)).
 
 In each style the three moods are separate loops, each at its own tempo, that a game switches
 between as the action changes: **calm** for exploration or menus, **epic** to break the
@@ -87,8 +87,8 @@ Every process:
   nothing is downloaded;
 - **measures its output** (true peak, loudness, leading and trailing silence, loop seam) and
   refuses to write a file that fails. Sound effects are corrected first (gain, silence trim);
-- **records** every file it writes, and every SoundFont it used, in `audio-licences.json` at the
-  root of your project ([format](docs/licence-manifest.md));
+- **records** every file it writes, and every SoundFont it used, in `audio-files.json` at the
+  root of your project ([format](docs/audio-files.md));
 - **has a sheet** (`skills/<process>/sheet.md`) that states its run mode, cost, styles covered
   and how its output is checked, so that you or an agent can choose a process from facts.
 
@@ -211,7 +211,7 @@ python3 scripts/measure.py <file> --category ui|repeated|impact --describe
 python3 scripts/measure.py --all <project>
 
 # Render every sound of a project again from its recorded source; --check only reports which
-# would change (format: docs/licence-manifest.md)
+# would change (format: docs/audio-files.md)
 python3 scripts/rebuild.py <project> [--check] [--only <path or pattern>]
 
 # Draw the waveform and spectrogram of a file, or of two on the same scales
@@ -223,7 +223,7 @@ python3 scripts/picture.py <file> <output.png> [--against <other file>]
 python3 scripts/listening_page.py <page.html> --title <title> --candidate <file> <label> [--current <file>] [--music <file>] --start 0.6 --fastest 0.33
 
 # Check that every audio file and SoundFont of a project has a manifest entry
-python3 scripts/licences.py check <project>
+python3 scripts/audio_files.py check <project>
 
 # Check the project's audio direction, or a song against one of its styles and moods
 # (format: docs/audio-direction.md)

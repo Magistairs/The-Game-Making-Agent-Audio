@@ -4,7 +4,7 @@ from collections import namedtuple
 
 import pytest
 
-import licences
+import audio_files
 import setup_check
 import tools
 
@@ -58,12 +58,12 @@ def test_lists_every_item_and_fails_with_install_lines_when_one_is_missing(monke
     (path / "node").touch(mode=0o755)
 
     for text in ("{", "{}", '{"files": [1]}'):
-        (game / licences.MANIFEST).write_text(text, encoding="utf-8")
+        (game / audio_files.MANIFEST).write_text(text, encoding="utf-8")
         assert setup_check.main([str(game)]) == 1
         out = capsys.readouterr().out
-        assert f"cannot be read ({licences.MANIFEST}: " in out
+        assert f"cannot be read ({audio_files.MANIFEST}: " in out
         assert "plinkfx: ok" in out
-    (game / licences.MANIFEST).unlink()
+    (game / audio_files.MANIFEST).unlink()
 
     # The plugin's declaration of its render scripts: missing, unusable, then without one script.
     declaration = tmp_path / "runnable-scripts.json"
