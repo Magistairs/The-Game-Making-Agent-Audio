@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-import licences
+import audio_files
 import measure
 import sfx_layers
 import tools
@@ -37,7 +37,7 @@ def project(tmp_path, recipe=RECIPE):
     recording = tmp_path / "audio" / "recordings" / "shot.wav"
     recording.parent.mkdir(parents=True)
     recording.write_bytes(b"audio")
-    licences.add(tmp_path, recording, "recording", "a pack")
+    audio_files.add(tmp_path, recording, "recording", "a pack")
     (tmp_path / "audio" / "sfx").mkdir()
     (tmp_path / "audio" / "sfx" / "shotgun.layers.json").write_text(json.dumps(recipe), encoding="utf-8")
     return "audio/sfx/shotgun.layers.json"
@@ -113,13 +113,13 @@ def test_a_sound_is_levelled_measured_and_recorded(tmp_path, monkeypatch, capsys
     # the mix, the gain, then the OGG: nothing to trim on a clean sound
     assert [args[0] for args in commands] == ["ffmpeg"] * 3
     assert "volume=+0.00dB" in commands[1] or "volume=0.00dB" in commands[1]
-    entries = {entry["path"]: entry for entry in licences.load(tmp_path)}
+    entries = {entry["path"]: entry for entry in audio_files.load(tmp_path)}
     for name in ("shotgun.wav", "shotgun.ogg"):
         assert (tmp_path / "assets" / "audio" / name).is_file()
         entry = entries[f"assets/audio/{name}"]
         assert (entry["kind"], entry["source"], entry["category"]) == ("sfx", recipe, "repeated")
         assert "licence" not in entry and "attribution" not in entry
-    assert licences.check(tmp_path) == []
+    assert audio_files.check(tmp_path) == []
     assert "added" in capsys.readouterr().out
 
 
@@ -131,7 +131,7 @@ def test_a_sound_with_a_defect_is_not_written(tmp_path, monkeypatch):
     assert sfx_layers.main(["render", str(tmp_path), recipe, "--category", "repeated"]) == 1
 
     assert not (tmp_path / "assets").exists()
-    assert [entry["path"] for entry in licences.load(tmp_path)] == ["audio/recordings/shot.wav"]
+    assert [entry["path"] for entry in audio_files.load(tmp_path)] == ["audio/recordings/shot.wav"]
 
 
 @pytest.mark.parametrize("name", ["shotgun.json", "my sound.layers.json", "-x.layers.json"])
@@ -161,10 +161,10 @@ def test_an_excerpt_is_cut_into_the_project_and_recorded(tmp_path, monkeypatch, 
     assert commands[0][commands[0].index("-ss") + 1:][:3] == ["0.9", "-t", "1.0"]
     assert "aformat=channel_layouts=mono,aresample=48000" in commands[0]
     assert (tmp_path / "audio" / "recordings" / "gun.wav").is_file()
-    assert licences.load(tmp_path) == [
+    assert audio_files.load(tmp_path) == [
         {"path": "audio/recordings/gun.wav", "kind": "recording", "source": source_text}
     ]
-    assert licences.check(tmp_path) == []
+    assert audio_files.check(tmp_path) == []
     # a second cut under the same name is refused without --replace
     assert sfx_layers.main(cut + stated) == 2
     assert "already exists" in capsys.readouterr().err
@@ -182,5 +182,5 @@ def test_a_recording_without_a_licence_or_a_source_is_cut_and_rendered(tmp_path,
     assert sfx_layers.main(["render", str(tmp_path), "gun.layers.json", "--category", "repeated"]) == 0
 
     assert (tmp_path / "assets" / "audio" / "gun.ogg").is_file()
-    entries = {entry["path"]: entry for entry in licences.load(tmp_path)}
+    entries = {entry["path"]: entry for entry in audio_files.load(tmp_path)}
     assert entries["audio/recordings/gun.wav"]["source"] == ""
