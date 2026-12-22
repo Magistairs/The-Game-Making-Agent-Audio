@@ -433,7 +433,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--all", metavar="PROJECT",
-        help="measure every sound of the project's licence manifest, instead of one file",
+        help="measure every sound of the project's audio manifest, instead of one file",
     )
     args = parser.parse_args(argv)
     if args.all is not None:

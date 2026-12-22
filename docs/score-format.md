@@ -201,7 +201,7 @@ python3 scripts/render_music.py <project folder> audio/src/run.py \
 ```
 
 It writes one loop per track next to the manifest, `<manifest name>-<track>.ogg`, each
-measured like the full loop of a song. Each has its licence entry, with the set file as its
+measured like the full loop of a song. Each has its manifest entry, with the set file as its
 source. Nothing is written if a track fails. `scripts/rebuild.py` skips these files: render
 the set again with the command above.
 
