@@ -2,6 +2,7 @@
 
 import json
 import re
+import runpy
 from pathlib import Path
 
 import tools
@@ -45,3 +46,13 @@ def test_soundfont_windows_url_in_readme():
     assert url in readme_text, (
         f"URL from tools.INSTALL_LINES['soundfont'] Windows line ({url}) not found in README.md"
     )
+
+
+def test_readme_says_of_the_example_moods_what_their_songs_show():
+    """Loops that crossfade share a tempo (music-soundfont skill): the example moods do not."""
+    readme_text = " ".join(README.read_text(encoding="utf-8").split())
+    assert "the three moods are separate loops, each at its own tempo" in readme_text
+    assert "can crossfade between them" not in readme_text
+    for style in sorted((PLUGIN_ROOT / "examples" / "music").iterdir()):
+        songs = [runpy.run_path(str(style / f"{mood}.py"))["SONG"] for mood in ("calm", "epic", "action")]
+        assert len({song["tempo"] for song in songs}) == 3, style.name
