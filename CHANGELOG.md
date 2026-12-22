@@ -16,6 +16,9 @@ The plugin is still a work in progress: expect changes.
   instrument in the centre, as before.
 - **Added:** `measure.py --category music` reports how wide the stereo image is (`side under mid`).
   It is information, never a failed check.
+- **Added:** `measure.py --category music` reports the quietest 3 s of a loop (`quietest passage`):
+  how far it is under the loop as a whole, and when. `music-soundfont` reads it before the
+  hand-over, and names to you a passage more than 3 LU under.
 - **Added:** the song lint reports a melody that stays high (`high register`) and drums that rest
   for more than 2 bars (`silent drums`). `music-soundfont` and `music-adaptive` run the lint
   before a render.
