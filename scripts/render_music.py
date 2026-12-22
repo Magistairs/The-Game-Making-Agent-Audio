@@ -26,13 +26,13 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path
 
-import mido
-
 import licences
 import measure
 import score
 import setup_check
 import tools
+
+mido = tools.module("mido")
 
 SAMPLE_RATE = 48000
 # Rendered after the end of the song, then mixed back onto its start: what still rings at the
@@ -227,6 +227,8 @@ def score_midi(module, file, where, **chosen):
         raise ValueError(f"{where}: defines no SONG")
     try:
         return score.render(module["SONG"], **chosen)
+    except tools.MissingTool:  # mido: its own line, not a fault of the song
+        raise
     except ValueError as error:
         raise ValueError(f"{where}: {error}") from error
     except Exception as error:
