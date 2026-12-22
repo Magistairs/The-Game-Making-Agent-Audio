@@ -92,6 +92,9 @@ that made it, and needs these keys:
 | `music` | `category` | `music` |
 | `music` | `soundfonts` | exactly one SoundFont |
 
+A `music` entry with `loop` is rendered as a loop, one without it as a piece
+([score format](score-format.md#loop-or-piece)).
+
 An entry missing one of them is skipped with the name of the key: nothing is guessed. Its `path`
 must be relative to the project. The file name of a sound effect must be the one its source gives
 (`<name>.ogg` or `.wav`, `<name>-N` for a variant). Adaptive music sets (a song with layers or

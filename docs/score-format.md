@@ -106,6 +106,26 @@ loop), the variants and the tracks of a set. There is no position per drum of th
 PAN = {"guitar": -0.5, "lead": 0.4}
 ```
 
+## Loop or piece
+
+`scripts/render_music.py` renders a song as a seamless loop: the file lasts exactly as long as the
+`form`, and what still rings after the last note is mixed back onto the start.
+
+With `--piece` the same format gives a piece, which plays once: the file starts with the song and
+goes on until what rings after the last note has died away, so it is longer than the `form`.
+
+```sh
+python3 scripts/render_music.py <project folder> audio/src/credits.py \
+    --soundfont "<name>" -o assets/audio/credits.ogg --piece
+```
+
+The file ends 0.25 s after the last sound above the silence threshold (-60 dBFS), so rests at the
+end of the song are cut. A sound that still rings 25 s after the end of the song is faded out
+over 5 s. A piece is measured like a loop, without the loop seam, and its entry in
+`audio-files.json` has no `loop`, which means that it does not loop: `scripts/rebuild.py` renders
+it again as a piece. `--piece` refuses a song with [`LAYERS`](#layers) or [`VARIANTS`](#variants),
+and a [track set](#track-sets): these are loops.
+
 ## Layers
 
 Next to `SONG`, the file may also define `LAYERS`: which instruments form which layer, as
@@ -245,7 +265,8 @@ velocity, chords in the low register (a root and its fifth alone are not reporte
 instrument that plays nothing, one bar repeated many times in a row (the bar of `metre`), an
 instrument with more than a quarter of its note time at or above G5 (`high register`), and a
 drum kit that rests for more than 2 bars in a row (`silent drums`; the song loops, so a rest
-at its end and a rest at its start count as one).
+at its end and a rest at its start count as one: ignore a finding `across the loop point` for a
+[piece](#loop-or-piece)).
 Flat velocity is one finding for the whole song: it is reported only when every instrument
 with many notes keeps one single velocity (two such instruments may differ from each other).
 The drum kit is left out of it and has no pitch: only its repeats are checked, and whether it
