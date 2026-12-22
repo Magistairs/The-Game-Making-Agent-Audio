@@ -29,6 +29,9 @@ MAX_TRUE_PEAK_DBTP = -1.0
 LOUDNESS_TOLERANCE_LU = 2.0
 # ebur128 measures blocks of 400 ms: a shorter file has no loudness.
 MIN_LOUDNESS_S = 0.4
+# Silence added after a shorter sound of a category with "pad_short", so that it has a loudness.
+PAD_S = 0.5
+SHORT_TERM_S = 3.0  # the window of the short-term loudness (BS.1770)
 # The steps between neighbouring samples this close to the seam say what is normal there.
 SEAM_WINDOW_S = 0.01
 # --describe is for sound effects (docs/describe.md).
@@ -53,13 +56,19 @@ def load_targets():
     return json.loads(TARGETS_FILE.read_text(encoding="utf-8"))
 
 
-def run_ffmpeg(path, decoded):
-    """Run ebur128 on the file and decode it to 16-bit WAV; return the ffmpeg log."""
+def run_ffmpeg(path, decoded=None, pad_s=0):
+    """Run ebur128 on the file, followed by pad_s of silence; return the ffmpeg log.
+
+    With `decoded`, the file is also decoded there as 16-bit WAV, without the added silence.
+    """
     source = "file:" + str(path)  # never read as an option or another protocol
     analysis = "ebur128=peak=sample+true:framelog=info"  # the momentary loudness is in the frame lines
+    if pad_s:
+        analysis = f"apad=pad_dur={pad_s},{analysis}"
     command = [tools.require("ffmpeg"), "-nostdin", "-hide_banner", "-nostats", "-i", source]
     command += ["-map", "0:a:0", "-af", analysis, "-f", "null", "-"]
-    command += ["-map", "0:a:0", "-c:a", "pcm_s16le", str(decoded)]
+    if decoded:
+        command += ["-map", "0:a:0", "-c:a", "pcm_s16le", str(decoded)]
     result = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise ValueError(f"ffmpeg cannot read {path}:\n{result.stderr.strip()}")
@@ -73,6 +82,21 @@ def ebur128_value(summary, pattern):
 def max_momentary(log):
     """The loudest 400 ms window (BS.1770), from the frame lines ebur128 logs every 100 ms."""
     return max(float(value) for value in re.findall(r"Parsed_ebur128.*?\bM:\s*(\S+)", log))
+
+
+def quietest_passage(log, integrated):
+    """The quietest 3 s window: how far it is under `integrated` (LU), where it starts and ends.
+
+    ebur128 logs the short-term loudness every 100 ms; a window is whole from 3 s on, so a
+    shorter file has none. The windows do not wrap around the loop point.
+    """
+    frames = re.findall(r"Parsed_ebur128.*?\bt:\s*(\S+).*?\bS:\s*(\S+)", log)
+    windows = [(float(level), float(end)) for end, level in frames]
+    whole = [(level, end) for level, end in windows if end >= SHORT_TERM_S - 0.05 and level == level]
+    if integrated is None or not whole:
+        return None
+    level, end = min(whole)
+    return integrated - level, max(0.0, end - SHORT_TERM_S), end
 
 
 def loudness_metric(category, loop):
@@ -144,6 +168,23 @@ def seam(samples, channels, window):
         yield abs(data[0] - data[-1]) / 32768, max(steps, default=0) / 32768
 
 
+def side_under_mid(samples, channels):
+    """How far the side signal (L-R)/2 is under the mid signal (L+R)/2, in dB.
+
+    None for a mono or a silent file, inf when both channels are identical.
+    """
+    if channels != 2:
+        return None
+    left, right = samples[0::2], samples[1::2]
+    both = sum(map(operator.mul, left, right))
+    # (L+R)^2 and (L-R)^2 summed, with the 1/2 of each signal left out: it cancels in the ratio.
+    energy = sum(map(operator.mul, left, left)) + sum(map(operator.mul, right, right))
+    mid, side = energy + 2 * both, energy - 2 * both
+    if mid <= 0:
+        return None
+    return math.inf if side <= 0 else 10 * math.log10(mid / side)
+
+
 def fft(values, turns):
     """Radix-2 FFT of a power-of-two number of values; turns holds exp(-2πik/n) for k < n/2."""
     if len(values) == 1:
@@ -200,10 +241,17 @@ def describe(samples, channels, rate, leading, threshold_dbfs):
     return lines + [f"{name}: {100 * sum(band) / total:.1f} %" for name, band in bands.items()]
 
 
-def measure(path, loop, targets, with_description=False):
+def measure(path, loop, targets, with_description=False, logs=None, category=None):
+    """With a list as `logs`, the raw ffmpeg log of this measurement is appended to it.
+
+    A one-shot sound shorter than the 400 ms window has no loudness, except in a `category`
+    with "pad_short": there it is the loudness of the window that holds the whole sound.
+    """
     with tempfile.TemporaryDirectory() as folder:
         decoded = Path(folder) / "decoded.wav"
         log = run_ffmpeg(path, decoded)
+        if logs is not None:
+            logs.append(log)
         with wave.open(str(decoded), "rb") as audio:
             channels, rate = audio.getnchannels(), audio.getframerate()
             samples = array.array("h", audio.readframes(audio.getnframes()))
@@ -211,23 +259,32 @@ def measure(path, loop, targets, with_description=False):
         raise ValueError(f"{path} holds no audio")
 
     summary = log.rsplit("Summary:", 1)[1]
-    limit = 32768 * 10 ** (targets["silence_threshold_dbfs"] / 20)
     duration = len(samples) / channels / rate
+    momentary = None
+    if duration >= MIN_LOUDNESS_S:
+        momentary = max_momentary(log)
+    elif not loop and targets["categories"].get(category, {}).get("pad_short"):
+        padded = run_ffmpeg(path, pad_s=PAD_S)
+        if logs is not None:
+            logs.append(padded)
+        momentary = max_momentary(padded)
+    limit = 32768 * 10 ** (targets["silence_threshold_dbfs"] / 20)
     text = as_text(samples)
     leading, trailing, inner = silences(text, channels, limit, round(MIN_SILENCE_S * rate))
+    integrated = ebur128_value(summary, r"\bI:") if duration >= MIN_LOUDNESS_S else None
     result = {
         "duration": duration,
         "sample peak": ebur128_value(summary, r"Sample peak:\s+Peak:"),
         "true peak": ebur128_value(summary, r"True peak:\s+Peak:"),
-        "integrated loudness": (
-            ebur128_value(summary, r"\bI:") if duration >= MIN_LOUDNESS_S else None
-        ),
-        "max momentary loudness": max_momentary(log) if duration >= MIN_LOUDNESS_S else None,
+        "integrated loudness": integrated,
+        "max momentary loudness": momentary,
         "leading silence": leading / rate,
         "trailing silence": trailing / rate,
         "clipped runs": clipped_runs(samples, channels, text),
         "dc offset": dc_offset(samples, channels),
         "longest inner silence": inner / rate,
+        "side under mid": side_under_mid(samples, channels),
+        "quietest passage": quietest_passage(log, integrated),
     }
     clicks = False
     if loop:
@@ -281,6 +338,7 @@ UNITS = {
     "dc offset": "of full scale",
     "longest inner silence": "s",
     "loop seam jump": "of full scale",
+    "side under mid": "dB",
 }
 
 
@@ -332,7 +390,7 @@ def measure_all(project, targets):
             # os.path.isfile: False, never an error, on a name the system refuses.
             if not os.path.isfile(root / path):
                 raise ValueError("file missing")
-            result, clicks = measure(root / path, loop, targets)
+            result, clicks = measure(root / path, loop, targets, category=category)
         except ValueError as error:
             skipped.append(f"{path}: not measured: {' '.join(str(error).split())}")
             failed = True
@@ -390,7 +448,7 @@ def main(argv=None):
         parser.error("the file and --category are required")
 
     try:
-        result, clicks = measure(args.file, args.loop, targets, args.describe)
+        result, clicks = measure(args.file, args.loop, targets, args.describe, category=args.category)
     except (tools.MissingTool, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
@@ -399,6 +457,8 @@ def main(argv=None):
     for name in ("integrated loudness", "max momentary loudness"):
         if name != metric:
             del result[name]
+    width = result.pop("side under mid", None)
+    quietest = result.pop("quietest passage", None)
     for name, value in result.items():
         if value is None:  # only the loudness can be missing
             print(f"{name}: n/a (shorter than {MIN_LOUDNESS_S} s)")
@@ -406,6 +466,14 @@ def main(argv=None):
             print(f"{name}: {value}")
         else:
             print(f"{name}: {value:.3f} {UNITS[name]}")
+    if args.category == "music":  # information only: the width is never a defect
+        print(f"side under mid: {'n/a (mono or silent)' if width is None else f'{width:.1f} dB'}")
+        if quietest:  # information only: a quiet passage may be a choice
+            depth, start, end = quietest
+            print(
+                f"quietest passage: {depth:.1f} LU under the whole, "
+                f"from {start:.1f} s to {end:.1f} s"
+            )
     failures = list(defects(result, clicks, targets["categories"][args.category], metric))
     for failure in failures:
         print(f"FAIL {failure}")

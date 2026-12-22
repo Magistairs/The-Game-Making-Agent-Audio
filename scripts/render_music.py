@@ -122,13 +122,21 @@ def render_stems(midi, soundfont, folder):
         return list(pool.map(render_stem, commands, stems, midi.tracks))
 
 
-def mix(stems, gains, samples, output):
-    """Sum the stems with their gain in dB, cut at the loop length and wrap the tail around."""
+def balance(position):
+    """The ffmpeg filter that places a stereo stem: -1 all left, 1 all right (the far side fades)."""
+    # FluidSynth stems are always stereo, so c0 and c1 exist.
+    return f",pan=stereo|c0={min(1, 1 - position):g}*c0|c1={min(1, 1 + position):g}*c1"
+
+
+def mix(stems, gains, positions, samples, output):
+    """Sum the stems with their gain in dB and position, cut at the loop length, wrap the tail."""
     command = [tools.require("ffmpeg"), "-nostdin", "-v", "error"]
     for stem in stems:
         command += ["-i", str(stem)]
     graph = [
-        f"[{i}:a]aformat=sample_fmts=flt,volume={gain}dB[s{i}]" for i, gain in enumerate(gains)
+        f"[{i}:a]aformat=sample_fmts=flt,volume={gain}dB{balance(position) if position else ''}"
+        f"[s{i}]"
+        for i, (gain, position) in enumerate(zip(gains, positions))
     ]
     inputs = "".join(f"[s{i}]" for i in range(len(stems)))
     graph += [
@@ -173,22 +181,23 @@ def check_layers(layers, instruments):
         raise ValueError(f"LAYERS: instruments in no layer: {sorted(left_out)}")
 
 
-def render_loop(midi, soundfont, folder, gains, targets, quality):
+def render_loop(midi, soundfont, folder, gains, pans, targets, quality):
     """Render the song to folder/loop.ogg, at the music loudness target.
 
-    Return that file and what a layer needs to sum back to it: the stems, their levels, the
-    length in samples and the overall gain.
+    Return that file and what a layer needs to sum back to it: the stems, their levels and
+    positions, the length in samples and the overall gain.
     """
     samples = round(midi.length * SAMPLE_RATE)
     stems = render_stems(midi, soundfont, folder)
     mixed, loop = folder / "mix.wav", folder / "loop.ogg"
     levels = [gains.get(track.name, 0) for track in midi.tracks]
-    mix(stems, levels, samples, mixed)
+    positions = [pans.get(track.name, 0) for track in midi.tracks]
+    mix(stems, levels, positions, samples, mixed)
     loudness = measure.measure(mixed, False, targets)[0]["integrated loudness"]
     target = targets["categories"]["music"]["loudness_lufs"]
     volume = 0 if loudness is None else target - loudness
     encode(mixed, volume, loop, quality)
-    return loop, stems, levels, samples, volume
+    return loop, stems, levels, positions, samples, volume
 
 
 class TrackSet(ValueError):
@@ -196,7 +205,7 @@ class TrackSet(ValueError):
 
 
 def load_file(project, file):
-    """Run a song or set file; return its variables, MIX, LAYERS and VARIANTS."""
+    """Run a song or set file; return its variables, MIX, PAN, LAYERS and VARIANTS."""
     path = project / file
     if not path.exists():
         raise ValueError(f"{path}: no such song file (relative paths start at the project folder)")
@@ -204,11 +213,12 @@ def load_file(project, file):
     try:
         module = runpy.run_path(str(path))
         gains = dict(module.get("MIX", {}))
+        pans = dict(module.get("PAN", {}))
         layers = {name: list(part) for name, part in module.get("LAYERS", {}).items()}
         options = {name: dict(chosen) for name, chosen in module.get("VARIANTS", {}).items()}
     except Exception as error:
         raise ValueError(f"{file}: cannot load the song ({error!r})") from error
-    return module, gains, layers, options
+    return module, gains, pans, layers, options
 
 
 def score_midi(module, file, where, **chosen):
@@ -227,6 +237,17 @@ def check_mix(gains, instruments):
     unknown = gains.keys() - set(instruments)
     if unknown:
         raise ValueError(f"MIX: unknown instruments {sorted(unknown)}")
+
+
+def check_pan(pans, instruments):
+    unknown = pans.keys() - set(instruments)
+    if unknown:
+        raise ValueError(f"PAN: unknown instruments {sorted(unknown)}")
+    for name, position in pans.items():
+        if isinstance(position, bool) or not isinstance(position, (int, float)):
+            raise ValueError(f"PAN: {name!r}: {position!r} is not a number")
+        if not -1 <= position <= 1:
+            raise ValueError(f"PAN: {name!r}: {position} is outside -1 (left) to 1 (right)")
 
 
 def record(project, destination, file, source, licence, soundfont, category="music"):
@@ -259,7 +280,7 @@ def load_set(project, source, declared):
     optionally "metre" (4/4 when absent, as for a song), "key" (leave it out for a key per
     track) and "switch_bars" (a switch point every that many bars, 1 when absent).
 
-    Return {name: (midi, gains, bar count)}, the length of a bar in beats and switch_bars.
+    Return {name: (midi, gains, pans, bar count)}, the length of a bar in beats and switch_bars.
     """
     if not isinstance(declared, dict):
         raise ValueError(f"{source}: SET must be a dictionary")
@@ -283,7 +304,7 @@ def load_set(project, source, declared):
     for name, file in files.items():
         where = f"{source}: track {name!r}"
         path = (project / source).parent / file
-        module, gains, layers, options = load_file(project, path)
+        module, gains, pans, layers, options = load_file(project, path)
         midi = score_midi(module, path, where)
         song = module["SONG"]
         if song["tempo"] != declared["tempo"]:
@@ -309,10 +330,12 @@ def load_set(project, source, declared):
         if layers or options:
             raise ValueError(f"{where}: LAYERS and VARIANTS are not rendered in a track set")
         try:
-            check_mix(gains, [track.name for track in midi.tracks])
+            instruments = [track.name for track in midi.tracks]
+            check_mix(gains, instruments)
+            check_pan(pans, instruments)
         except ValueError as error:
             raise ValueError(f"{where}: {error}") from error
-        tracks[name] = midi, gains, int(bars)
+        tracks[name] = midi, gains, pans, int(bars)
     return tracks, bar, switch_bars
 
 
@@ -328,11 +351,11 @@ def render_set(project, source, declared, soundfont, entry, output, destination)
     with tempfile.TemporaryDirectory() as temporary:
         written, manifest = {}, {}
         for number, (name, file) in enumerate(files.items()):
-            midi, gains, bars = tracks[name]
+            midi, gains, pans, bars = tracks[name]
             folder = Path(temporary) / f"track{number}"
             folder.mkdir()
-            loop, _, _, samples, _ = render_loop(
-                midi, soundfont, folder, gains, targets, OGG_QUALITY
+            loop, *_, samples, _ = render_loop(
+                midi, soundfont, folder, gains, pans, targets, OGG_QUALITY
             )
             print(f"track {name}:")
             code = measure.main([str(loop), "--category", "music", "--loop"])
@@ -374,7 +397,7 @@ def render(project, song, soundfont, output, destination=None):
     soundfont = project / soundfont
     if not soundfont.is_file():
         raise ValueError(f"{soundfont}: no such SoundFont")
-    module, gains, layers, options = load_file(project, song)
+    module, gains, pans, layers, options = load_file(project, song)
     if "SET" in module:
         if not output.lower().endswith(".json"):
             raise TrackSet(f"{song}: a track set: the output is its manifest, a .json file")
@@ -389,6 +412,7 @@ def render(project, song, soundfont, output, destination=None):
     }
     instruments = [track.name for track in midi.tracks]
     check_mix(gains, instruments)
+    check_pan(pans, instruments)
     check_layers(layers, instruments)
     layer_files = named_outputs(output, "layer", layers)
     variant_files = named_outputs(output, "variant", variants)
@@ -400,8 +424,8 @@ def render(project, song, soundfont, output, destination=None):
     with tempfile.TemporaryDirectory() as temporary:
         folder = Path(temporary)
         quality = LAYERED_OGG_QUALITY if layer_files else OGG_QUALITY
-        loop, stems, levels, samples, volume = render_loop(
-            midi, soundfont, folder, gains, targets, quality
+        loop, stems, levels, positions, samples, volume = render_loop(
+            midi, soundfont, folder, gains, pans, targets, quality
         )
         code = measure.main([str(loop), "--category", "music", "--loop"])
         if code:
@@ -410,7 +434,10 @@ def render(project, song, soundfont, output, destination=None):
         for number, (layer, file) in enumerate(layer_files.items()):
             part = [i for i, name in enumerate(instruments) if name in layers[layer]]
             wav, ogg = folder / f"layer{number}.wav", folder / f"layer{number}.ogg"
-            mix([stems[i] for i in part], [levels[i] for i in part], samples, wav)
+            mix(
+                [stems[i] for i in part], [levels[i] for i in part],
+                [positions[i] for i in part], samples, wav,
+            )
             encode(wav, volume, ogg, quality)  # same gain as the loop: the layers sum to it
             failures = list(measure.defects(*measure.measure(ogg, True, targets)))
             for failure in failures:
@@ -421,7 +448,7 @@ def render(project, song, soundfont, output, destination=None):
         for number, (name, file) in enumerate(variant_files.items()):
             part = folder / f"variant{number}"
             part.mkdir()
-            ogg = render_loop(variants[name], soundfont, part, gains, targets, OGG_QUALITY)[0]
+            ogg = render_loop(variants[name], soundfont, part, gains, pans, targets, OGG_QUALITY)[0]
             print(f"variant {name}:")
             code = measure.main([str(ogg), "--category", "music", "--loop"])
             if code:
@@ -445,7 +472,7 @@ def main(argv=None):
     relative = "absolute, or relative to the project folder"
     parser.add_argument(
         "song",
-        help=f"Python file that defines SONG, optionally MIX, LAYERS, VARIANTS, or SET for a "
+        help=f"Python file that defines SONG, optionally MIX, PAN, LAYERS, VARIANTS, or SET for a "
         f"track set; {relative}",
     )
     parser.add_argument(

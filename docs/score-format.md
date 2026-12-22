@@ -94,6 +94,18 @@ reads it, not the MIDI file.
 MIX = {"drums": -3, "lead": 2}
 ```
 
+Next to `MIX`, the file may define `PAN`: the position of an instrument in the stereo image, from
+-1 (left) to 1 (right), 0 (centre) when absent. It is written in the render, not in the MIDI
+file, and it is not an effect: a position of `p` keeps the near side as it is and turns the far
+side down by `|p|` (0.5 to the left: the right channel at half level). An unknown instrument, a
+value outside -1 to 1 or a value that is not a number is refused, and a song without `PAN`
+renders the same bytes as before. It applies to the loop, the layers (so they still sum to the
+loop), the variants and the tracks of a set. There is no position per drum of the kit.
+
+```python
+PAN = {"guitar": -0.5, "lead": 0.4}
+```
+
 ## Layers
 
 Next to `SONG`, the file may also define `LAYERS`: which instruments form which layer, as
@@ -230,12 +242,22 @@ python3 scripts/lint_score.py examples/night_walk.py
 It exits 0 without findings, 1 with findings (0 with `--report`) and 2 when the song cannot be
 loaded. It reports: note time outside the major or natural minor scale of `key`, flat
 velocity, chords in the low register (a root and its fifth alone are not reported), an
-instrument that plays nothing, and one bar repeated many times in a row (the bar of `metre`).
+instrument that plays nothing, one bar repeated many times in a row (the bar of `metre`), an
+instrument with more than a quarter of its note time at or above G5 (`high register`), and a
+drum kit that rests for more than 2 bars in a row (`silent drums`; the song loops, so a rest
+at its end and a rest at its start count as one).
 Flat velocity is one finding for the whole song: it is reported only when every instrument
 with many notes keeps one single velocity (two such instruments may differ from each other).
 The drum kit is left out of it and has no pitch: only its repeats are checked, and whether it
-plays at all. The limits are the constants at the top of the script. A finding is a fact about
-the notes, which may be what the writer wants.
+plays at all, and its rests. The limits are the constants at the top of the script. A finding
+is a fact about the notes, which may be what the writer wants.
+
+The last two come from listening, in one game and one style (fast electronic music): a melody
+from E5 to C6 was refused as shrill and accepted an octave lower, and a track whose drums
+stopped was heard as having holes. The instrument counts: the refused melody was a saw lead,
+and the same owner liked a lo-fi piano melody from A4 to D6 as much as its copy an octave
+lower. A piano, a flute or a music box may live above G5, and a calm track may open without
+drums: keep such a finding when the style asks for it, and say so.
 
 ## Errors
 

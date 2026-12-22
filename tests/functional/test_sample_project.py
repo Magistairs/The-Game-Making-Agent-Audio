@@ -20,6 +20,19 @@ def require_tools(folder):
     return fluid[0]
 
 
+def test_catalogue_filters_match_the_pinned_tool(capsys):
+    tools.require("plinkfx")
+    skill = (tools.PLUGIN_ROOT / "skills/sfx-plinkfx/SKILL.md").read_text(encoding="utf-8")
+    assert sfx_plinkfx.main(["--list"]) == 0
+    rows = [line.split(maxsplit=2) for line in capsys.readouterr().out.splitlines()]
+    categories = sorted({row[1] for row in rows})
+    assert "`" + " ".join(categories) + "`" in skill
+    assert sfx_plinkfx.main(["--list", "pickup"]) == 0
+    filtered = [line.split(maxsplit=2) for line in capsys.readouterr().out.splitlines()]
+    assert filtered == [row for row in rows if row[1] == "pickup"]
+    assert SOUND in {row[0] for row in filtered}
+
+
 def render_sound(project):
     assert sfx_plinkfx.main([str(project), SOUND, "--category", "ui"]) == 0
 

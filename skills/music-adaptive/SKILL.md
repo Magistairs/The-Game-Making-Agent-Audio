@@ -1,12 +1,12 @@
 ---
 name: music-adaptive
-description: Use when the user wants adaptive or interactive game music, that is layers a game can stack or fade (base, percussion, lead), variants of one loop (faster, slower, transposed), or a track set of different tracks a game switches between on a bar line. Renders them from songs written as code (FluidSynth and ffmpeg), measures each OGG and records its licence.
+description: Use when composing adaptive or interactive music with layers to stack or fade, faster, slower or transposed loop variants, or tracks that switch on a bar line. Measure each OGG and record its licence.
 ---
 
 # Adaptive music: layers, variants and track sets
 
 See [sheet.md](sheet.md) for what this process costs and produces. If a tool or a SoundFont
-is missing, run the `setup` skill: never install or download anything.
+is missing, run the `tgma-audio:setup` skill: never install or download anything.
 
 Choose by what the game reacts with:
 
@@ -22,15 +22,15 @@ theme, chords and tempo are heard as one piece: make them layers of one song. Wh
 answer, follow the ticket and say so. A track set takes no `LAYERS`: render each layered song on
 its own.
 
-Menu music hands over to no track on a bar line: make it with `music-soundfont`.
+Menu music hands over to no track on a bar line: make it with `tgma-audio:music-soundfont`.
 
 **File names in commands.** If a file or folder name in a song, set or output path has a control
 character, newline included, or one of ``$ ` " \ ; & | < > ( )``, never put it in a shell
 command: stop and ask the user to rename the file.
 
 1. **Write the song** as in steps 1 to 3 of
-   `${CLAUDE_PLUGIN_ROOT}/skills/music-soundfont/SKILL.md` (brief and choices, song file,
-   SoundFont). Its `MIX` balance applies too.
+   `${CLAUDE_PLUGIN_ROOT}/skills/music-soundfont/SKILL.md` (brief and choices, song file and
+   its lint, SoundFont). Its `MIX` balance and `PAN` positions apply too.
 2. **Declare what the game needs** next to `SONG`, only what was asked for (format: *Layers*
    and *Variants* in `${CLAUDE_PLUGIN_ROOT}/docs/score-format.md`):
 
@@ -58,11 +58,11 @@ command: stop and ask the user to rename the file.
    `scripts/measure.py --category music --loop`. A layer is checked for true peak, clipped runs,
    DC offset, loop seam and total silence only: it is quieter than the loop by design and may rest.
 4. **Fix a failed check** (exit 1: nothing at all is written or recorded) as in step 6 of
-   `music-soundfont`. A layer that is entirely silent needs notes, or another grouping.
-5. **Hand over** every file as in step 7 of `music-soundfont` (absolute Markdown links, offer to
-   play them, never a verdict on the sound): the full loop, each layer and each variant. The
-   render prints no measured values for a layer that passes. Ask the user to listen to the
-   layers alone and together, and to each variant.
+   `tgma-audio:music-soundfont`. A silent layer needs notes or a different grouping.
+5. **Hand over** the full loop, each layer and each variant as in step 7 of
+   `tgma-audio:music-soundfont`. Give absolute Markdown links and offer to play the files.
+   Never give a verdict on the sound. The render prints no measured values for a layer that
+   passes. Ask the user to listen to the layers alone and together, and to each variant.
 
    **Preview the changes** when the game will fade layers or switch tracks, since separate loops
    do not let the user hear a hand-over: with ffmpeg, make one OGG outside the game's assets,
@@ -81,6 +81,19 @@ takes about 0.4 MB per second in Web Audio: on a phone, load only what plays and
    or `VARIANTS`. The whole set has one SoundFont, `tempo` and `metre`: have the user choose
    them once, and only the rest per track. Write the songs for each other: the same key, or
    keys that can follow one another.
+
+   **One track first.** In an interactive session, write, lint and render the first track alone
+   (`tgma-audio:music-soundfont`) and have the user listen to it before you write the others:
+   a remark on the first (too high, a hole, the wrong instruments) applies to all of them, and
+   a set written whole is rewritten whole. Give this trial render the file name the set will
+   write for that track (`-o "assets/audio/<set>-<track>.ogg"`): the render of the set then
+   replaces it, and no extra file or manifest entry is left. Unattended, write the set, and
+   say in the report that nobody heard a track before the others were written.
+
+   **Tracks that differ.** Tracks that share their chords, instruments and rhythm are heard as
+   one track: give each its own melody, and change at least the instruments or the rhythm.
+   When the game only needs the same music to react (more tension, a boss), a layer over one
+   track does it better than another track: offer it.
 2. **Write the set file** (format and rules: *Track sets* in
    `${CLAUDE_PLUGIN_ROOT}/docs/score-format.md`). `switch_bars` sets how long the game may
    wait before it switches: 1 bar by default, more to keep musical phrases whole.
@@ -104,6 +117,7 @@ takes about 0.4 MB per second in Web Audio: on a phone, load only what plays and
    `scripts/measure.py --category music --loop` and recorded in the licence manifest. A failed
    check (exit 1) writes nothing: fix it as in step 4 above.
 4. **Hand over** as in step 5 above: each loop, the manifest and the preview of the switches.
+   Say what differs between the tracks (melody, instruments, rhythm).
 
 ### How a game switches tracks
 

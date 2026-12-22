@@ -1,12 +1,12 @@
 ---
 name: music-soundfont
-description: Use when the user wants music or a music loop for a game, made from a song written as code and rendered through a SoundFont (FluidSynth and ffmpeg). Produces a measured OGG loop and records its licence.
+description: Use when composing a standalone music track or looping theme. Write the score in code, render with a SoundFont and FluidSynth, measure the OGG and record its licence.
 ---
 
 # Music through a SoundFont
 
 See [sheet.md](sheet.md) for what this process costs and produces. If a tool or a SoundFont
-is missing, run the `setup` skill: never install or download anything.
+is missing, run the `tgma-audio:setup` skill: never install or download anything.
 
 1. **Gather the brief**, before writing the song: the style, the use in the game (menu,
    exploration, combat, boss...), the mood, an approximate loop length, and whether the loop
@@ -70,6 +70,17 @@ is missing, run the `setup` skill: never install or download anything.
    In gameplay music, keep the beat going through every section unless a break is wanted: a
    section without it is heard as a hole.
 
+   **Lint the song before rendering** (after the cautions of steps 3, names, and 4, Python code,
+   `python` on Windows): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lint_score.py" "audio/src/theme.py"`
+   prints one line per fault its notes show
+   ([Lint](../../docs/score-format.md#lint)). Change the song for each finding, or keep it when
+   the style wants it. `high register` (a synth lead that lives at or above G5 was refused by ear as
+   shrill: move it an octave down first, and only then choose a softer instrument; a piano
+   in that register was liked) and
+   `silent drums` (a rest of more than 2 bars is heard as a hole in gameplay music) are the two
+   a listener notices first: fix them unless the brief asks for that sound. A
+   finding never blocks a render; name each finding you kept, and why, in the hand-over.
+
    With a direction file, check the song before rendering, after the cautions of steps 3 (names)
    and 4 (Python code, `python` on Windows). Fix a `FAIL` in the song, or ask the user before
    changing the direction (unattended: never change it):
@@ -106,10 +117,14 @@ is missing, run the `setup` skill: never install or download anything.
    SoundFont is matched in the manifest by file name (give its full path, not a symlink to it).
 
    For layers the game can stack or fade, or variants (faster, transposed), use the
-   `music-adaptive` skill.
+   `tgma-audio:music-adaptive` skill.
 
 5. **Balance** with a `MIX` dictionary in the song file, the gain of an instrument in dB (0
    when absent): `MIX = {"drums": -3, "lead": 2}`.
+   **Place** the instruments with a `PAN` dictionary, from -1 (left) to 1 (right), centre when
+   absent: `PAN = {"guitar": -0.5, "lead": 0.4}`. Keep the bass, the kick (the drums) and the lead
+   in the middle or close to it, and put parts that double each other apart, one on each side.
+   Without `PAN` every instrument is in the centre and the loop is close to mono.
 6. **Fix a failed check** (exit 1: nothing is written or recorded, so an older file of that name
    stays: look at the exit code before you hand over or reuse the file):
    - `true peak`: lower the gain of the loudest instrument, often the drums;
@@ -120,10 +135,17 @@ is missing, run the `setup` skill: never install or download anything.
    to its absolute path (`[theme.ogg](file:///abs/path/theme.ogg)`; a bare URL is often not
    clickable in a terminal) and, in an interactive session, offer to play it
    (`ffplay -nodisp -autoexit -loop 2 "<file>"` to hear the seam). Report the measured values,
-   what to listen for (loop point, balance), and the chosen instruments (General MIDI name and
+   the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
+   check), what to listen for (loop point, balance, placement), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
    user or you), so that the user can ask for others. Name the style and
-   mood of the direction used, or say that the project has no audio direction. If the user finds
+   mood of the direction used, or say that the project has no audio direction.
+   Read the `quietest passage` line of the measurements: how far the quietest 3 s of the loop
+   are under its loudness as a whole, and when. A passage more than 3 LU under was heard as a
+   hole in gameplay music (one game, one owner: 3.7 LU sent back, 1.6 LU and less kept). Fill
+   it before the hand-over (an instrument that rests there, a beat that stops), unless the
+   brief asks for a quiet passage. Name it to the user with its time in every case: filled,
+   kept on purpose, or still more than 3 LU under after you tried. If the user finds
    the music too high or shrill, move the melody and arpeggios down an octave in every section,
    layer and track that plays them (capping only the top notes is too little), and replace a
    bright program. If the user hears clipping or dropouts the measurements do not show, check

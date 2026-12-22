@@ -62,10 +62,6 @@
     "playtester": {
       "model": "sonnet",
       "effort": "medium"
-    },
-    "marketing": {
-      "model": "sonnet",
-      "effort": "medium"
     }
   },
   "triggers": {
@@ -108,5 +104,12 @@
   "isolation": "this-machine",
   "sensitivePaths": [
     ".claude-plugin/**"
+  ],
+  "watchedPrPaths": [
+    "audio/**",
+    "assets/audio/**",
+    "src/audio/**",
+    "**/*.ogg",
+    "**/*.wav"
   ]
 }

@@ -57,6 +57,67 @@ def test_reports_every_measure(tmp_path, capsys):
         assert float(report[name].split()[0]) == pytest.approx(value, abs=0.5), name
 
 
+def test_music_reports_how_far_the_side_is_under_the_mid(tmp_path, capsys):
+    tone = sine(0.5, 1)
+    path = tmp_path / "stereo.wav"
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(2)
+        out.setsampwidth(2)
+        out.setframerate(RATE)
+        # Left at full level, right at half: mid is 0.75 of the tone, side 0.25 (9.5 dB under).
+        frames = (round(v * 32767 * gain) for v in tone for gain in (1, 0.5))
+        out.writeframes(array.array("h", frames).tobytes())
+
+    measure.main([str(path), "--category", "music"])
+    out = capsys.readouterr().out.splitlines()
+    assert dict(line.split(": ", 1) for line in out)["side under mid"] == "9.5 dB"
+
+    mono = write_wav(tmp_path / "mono.wav", tone)
+    measure.main([mono, "--category", "music"])
+    assert "side under mid: n/a (mono or silent)" in capsys.readouterr().out.splitlines()
+    measure.main([mono, "--category", "impact"])
+    assert "side under mid" not in capsys.readouterr().out
+
+
+def ebur128_frames(levels):
+    """A fake ebur128 log: one frame line every second, with these short-term levels."""
+    return "\n".join(
+        f"[Parsed_ebur128_0 @ 0x55d] t: {second + 0.999979:<10} TARGET:-23 LUFS    M: -18.0 S:{level:6.1f}"
+        f"     I: -18.0 LUFS       LRA:   0.0 LU  FTPK: -6.0 -6.0 dBFS  TPK: -6.0 -6.0 dBFS"
+        for second, level in enumerate(levels)
+    )
+
+
+def test_quietest_passage_is_the_lowest_whole_window_under_the_integrated_loudness():
+    # The first two frames hold less than 3 s: their level is not that of a passage.
+    log = ebur128_frames([-120.7, -40.0, -18.5, -17.0, -21.7, -19.0])
+    depth, start, end = measure.quietest_passage(log, -18.0)
+    assert (round(depth, 1), round(start, 1), round(end, 1)) == (3.7, 2.0, 5.0)
+
+
+def test_no_quietest_passage_under_one_whole_window_or_without_a_loudness():
+    assert measure.quietest_passage(ebur128_frames([-120.7, -40.0]), -18.0) is None
+    assert measure.quietest_passage(ebur128_frames([-18.0] * 5), None) is None
+
+
+def test_music_prints_its_quietest_passage_and_never_fails_on_it(tmp_path, capsys):
+    # 4 s at the level of the music target, then 4 s 12 dB lower: a hollow second half.
+    hollow = write_wav(tmp_path / "hollow.wav", sine(0.18, 4) + sine(0.045, 4))
+    measure.main([hollow, "--category", "music"])
+    out = capsys.readouterr().out.splitlines()
+    line = dict(line.split(": ", 1) for line in out if ": " in line)["quietest passage"]
+    depth = float(line.split()[0])
+    # The first window that lies whole in the quiet half.
+    assert 8 < depth < 12 and line.endswith("from 4.0 s to 7.0 s")
+    assert not [line for line in out if line.startswith("FAIL quietest")]
+
+    short = write_wav(tmp_path / "short.wav", sine(0.18, 2))
+    measure.main([short, "--category", "music"])
+    assert "quietest passage" not in capsys.readouterr().out
+    measure.main([hollow, "--category", "impact"])
+    assert "quietest passage" not in capsys.readouterr().out
+
+
 def describe(capsys, path):
     """Exit code and output lines of a measure with and without --describe."""
     runs = []
@@ -140,12 +201,33 @@ def test_short_burst_is_levelled_on_its_loudest_moment(tmp_path, capsys, categor
     assert [line.split(":")[0] for line in lines if "FAIL loudness" in line] == ["FAIL " + f for f in failures]
 
 
+def loudness_line(capsys, path, category, *options):
+    code = measure.main([path, "--category", category, *options])
+    lines = capsys.readouterr().out.splitlines()
+    return code, next(line for line in lines if "loudness:" in line)
+
+
+def test_short_sound_has_a_loudness_only_in_a_category_that_pads_it(tmp_path, capsys):
+    # 0.2 s at -21 LUFS fills half of the 400 ms window: 3 LU less, -24 LUFS, the repeated target.
+    short = write_wav(tmp_path / "short.wav", sine(0.126, 0.2))
+    long = write_wav(tmp_path / "long.wav", sine(0.126, 0.6))
+
+    assert loudness_line(capsys, short, "impact") == (0, "max momentary loudness: n/a (shorter than 0.4 s)")
+    code, line = loudness_line(capsys, short, "repeated")
+    assert code == 0
+    assert float(line.split()[-2]) == pytest.approx(-24, abs=0.5)
+    # The silence is added for the measurement only, and never to a sound long enough or to a loop.
+    assert measure.measure(short, False, measure.load_targets(), category="repeated")[0]["duration"] == 0.2
+    assert float(loudness_line(capsys, long, "repeated")[1].split()[-2]) == pytest.approx(-21, abs=0.5)
+    assert loudness_line(capsys, short, "repeated", "--loop")[1] == "integrated loudness: n/a (shorter than 0.4 s)"
+
+
 def test_all_names_outliers_and_what_is_not_measured(tmp_path, capsys, monkeypatch):
     # Each level passes the impact target of -16, but c is 3.8 LU from the median of the three.
     levels = {"a.wav": -17.9, "b.wav": -17.9, "c.wav": -14.1}
     looped = []
 
-    def fake_measure(path, loop, targets):
+    def fake_measure(path, loop, targets, category):
         looped.append(loop)
         loudness = levels[path.name]
         result = {"duration": 1.0, "true peak": -6.0, "leading silence": 0.0, "trailing silence": 0.0}

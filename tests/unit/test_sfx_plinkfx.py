@@ -35,7 +35,7 @@ def fake_tools(monkeypatch, measured, loop=False):
 
     monkeypatch.setattr(tools, "require", lambda name: name)
     monkeypatch.setattr(subprocess, "run", command)
-    monkeypatch.setattr(measure, "measure", lambda *args: (dict(measured), False))
+    monkeypatch.setattr(measure, "measure", lambda *args, **kwargs: (dict(measured), False))
     return commands
 
 
@@ -68,6 +68,40 @@ def test_pipeline_order_and_failed_measurement(tmp_path, monkeypatch, measured):
             ("assets/audio/coin.ogg", "CC0-1.0", "impact", None),
             ("assets/audio/coin.wav", "CC0-1.0", "impact", None),
         ]
+
+
+def test_the_shape_of_each_take_is_printed_once(tmp_path, monkeypatch):
+    fake_tools(monkeypatch, CLEAN)
+    checked = []
+    monkeypatch.setattr(measure, "main", lambda argv: checked.append((Path(argv[0]).name, argv[1:])) or 0)
+
+    assert sfx_plinkfx.main([str(tmp_path), "coin", "--category", "repeated", "--variants", "2"]) == 0
+
+    assert checked == [
+        ("coin-1.wav", ["--category", "repeated", "--describe"]),
+        ("coin-1.ogg", ["--category", "repeated"]),
+        ("coin-2.wav", ["--category", "repeated", "--describe"]),
+        ("coin-2.ogg", ["--category", "repeated"]),
+    ]
+    entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
+    assert {entry["category"] for entry in entries} == {"repeated"}
+
+
+def test_a_short_repeated_sound_is_levelled_on_its_padded_loudness(tmp_path, monkeypatch):
+    asked = []
+
+    def measurement(path, loop, targets, describe, logs, category):
+        asked.append(category)
+        return CLEAN | {"duration": 0.2, "max momentary loudness": -18.0}, False
+
+    commands = fake_tools(monkeypatch, CLEAN)
+    monkeypatch.setattr(measure, "measure", measurement)
+    monkeypatch.setattr(measure, "main", lambda argv: 0)
+
+    assert sfx_plinkfx.main([str(tmp_path), "coin", "--category", "repeated", "--format", "wav"]) == 0
+
+    assert set(asked) == {"repeated"}  # the category decides whether a short sound has a loudness
+    assert "volume=-6.00dB" in commands[2]
 
 
 @pytest.mark.parametrize("options, suffixes", [([], ("ogg", "wav")), (["--format", "ogg"], ("ogg",))])
@@ -245,6 +279,53 @@ def test_peak_limit_blocks_the_target(tmp_path, monkeypatch, capsys):
     assert "volume=-0.30dB" in commands[2]
     assert "FAIL loudness" in capsys.readouterr().out
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("doubtful", [1, 3])  # the second measurement of the gain, then of the trim
+def test_a_doubtful_measurement_writes_nothing(tmp_path, monkeypatch, capsys, doubtful):
+    fake_tools(monkeypatch, CLEAN)
+    calls = []
+
+    def measurement(path, loop, targets, describe, logs, category):
+        calls.append(path)
+        logs.append(f"log {len(calls)}")
+        return CLEAN | ({"max momentary loudness": -24.0} if len(calls) == doubtful + 1 else {}), False
+
+    monkeypatch.setattr(measure, "measure", measurement)
+
+    assert sfx_plinkfx.main([str(tmp_path), "coin", "--category", "impact"]) == 2
+
+    error = capsys.readouterr().err
+    kept = tmp_path / sfx_plinkfx.MISMATCH_DIR / "coin"
+    assert "two measurements" in error
+    assert str(kept) in error
+    # The evidence outlives the temporary folder: the raw render, both results, both ffmpeg logs.
+    assert sorted(path.name for path in kept.iterdir()) == [
+        "coin.wav", "ebur128-1.log", "ebur128-2.log", "measurements.json",
+    ]
+    assert (kept / "coin.wav").read_bytes() == b"audio"
+    assert len(json.loads((kept / "measurements.json").read_text())) == 2
+    assert not (tmp_path / "assets").exists()
+
+
+def test_the_evidence_stays_in_the_project_when_the_destination_is_elsewhere(tmp_path, monkeypatch):
+    fake_tools(monkeypatch, CLEAN)
+    calls = []
+
+    def measurement(path, loop, targets, describe, logs, category):
+        calls.append(path)
+        return CLEAN | ({"max momentary loudness": -24.0} if len(calls) == 2 else {}), False
+
+    monkeypatch.setattr(measure, "measure", measurement)
+    project, elsewhere = tmp_path / "project", tmp_path / "elsewhere"
+    project.mkdir()
+    elsewhere.mkdir()
+
+    with pytest.raises(ValueError):
+        sfx_plinkfx.make(str(project), "coin", "impact", destination=str(elsewhere))
+
+    assert (project / sfx_plinkfx.MISMATCH_DIR / "coin" / "coin.wav").exists()
+    assert list(elsewhere.iterdir()) == []
 
 
 @pytest.mark.parametrize("argv, expected", [(["--list"], ["plinkfx", "list"]), (["--list", "ui"], ["plinkfx", "list", "ui"])])

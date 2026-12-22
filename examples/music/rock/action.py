@@ -88,3 +88,4 @@ SONG = {
     "form": ["verse", "chorus"],
 }
 MIX = {"lead": 1, "guitar": -3, "bass": -1}
+PAN = {"guitar": -0.5, "lead": 0.4}

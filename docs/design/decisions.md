@@ -23,3 +23,22 @@
 - **Why:** users install the plugin from `main`, so a new install received unreleased work under the last version number, and the README described features that version did not have.
 - **Replaces:** merging every change directly into `main`.
 - **Refused:** nothing
+
+## 2026-12-19 Let developers hear the result
+
+**Keep Audio public.** A developer can listen to a loop, inspect its source and
+try the rendered OGG in a game. The [listening examples](../../README.md) already
+show how a shared theme works across moods.
+
+For future examples, pair a short listening sample with the source, render
+command, measurements and available licence information. For adaptive music,
+let the listener hear a transition between two moods. A human judges the
+transition by ear.
+
+This is guidance for choosing examples. The current milestone stays unchanged.
+
+## 2026-12-21 M3: sounds that pass the listening, sound effects and music
+- **Decision:** the current milestone becomes M3, about the quality of the sounds the plugin makes, sound effects and music alike. It holds: a prototype of a process that builds a sound effect from layers (excerpts of recordings the user provides, plus a synthesised low end and noise), judged by ear on three weapon sounds of a real game before it is adopted or dropped; a method in `sfx-plinkfx` for making and changing a recipe, with the measured shape of each candidate read before the human listens; the faults that listening found in music reported by the tools before a loop is handed over; and the prototype of a melody from a voice recording or a picture. It is judged by the number of listening rounds before the owner accepts a sound, and by whether the sound stays in the game. A value learned from these rounds is reported as information, never a failed check.
+- **Why:** in a real game, the six weapon sounds made with `sfx-plinkfx` were all replaced by ear ("too high: glass, small bells") by sounds built with throwaway scripts outside the plugin, from layered CC0 recordings or synthesis written by hand; the music was sent back several times (too high, hollow passages). The plugin learned nothing from it. `measure.py --describe` shows the fault in numbers (at most 2.4 % of the energy from 4000 Hz up in the six chosen sounds, 19 % and 25 % in the plinkfx shotgun and gunshot), but no skill reads it.
+- **Replaces:** M2 as the current milestone; "SFX is a thin process that drives plinkfx" as the whole of the work on sound effects ([market.md](market.md), conclusions): the plinkfx process stays; "waits for a prototype in M3" of the decision of 2026-12-15 on melodies, which is now in the current milestone.
+- **Refused:** adopting the layered process before the owner hears it; improving `sfx-plinkfx` alone (the owner also refused lower synthesised versions of the weapon sounds); sound effects first and the melody prototype in a later milestone; music left out.

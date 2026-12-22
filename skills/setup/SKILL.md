@@ -1,11 +1,11 @@
 ---
 name: setup
-description: Use when the user sets up the audio tools of a game project, asks what is missing to make sounds or music, or when an audio script fails on a missing tool or SoundFont. Checks and explains, installs nothing.
+description: Use when setting up audio for a project or diagnosing a missing audio tool or SoundFont. Check prerequisites and show installation steps without installing anything.
 ---
 
 # Setup
 
-1. Run the check on the game project (`python` instead of `python3` on Windows):
+1. Run the check on the project (`python` instead of `python3` on Windows):
 
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/setup_check.py" "<project folder>"
