@@ -139,7 +139,12 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    check), what to listen for (loop point, balance, placement), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
    user or you), so that the user can ask for others. Name the style and
-   mood of the direction used, or say that the project has no audio direction. If the user finds
+   mood of the direction used, or say that the project has no audio direction.
+   Read the `quietest passage` line of the measurements: how far the quietest 3 s of the loop
+   are under its loudness as a whole, and when. A passage more than 3 LU under was heard as a
+   hole in gameplay music (one game, one owner: 3.7 LU sent back, 1.6 LU and less kept). Fill
+   it before the hand-over (an instrument that rests there, a beat that stops), or, when the
+   brief asks for a quiet passage, keep it and name it to the user with its time. If the user finds
    the music too high or shrill, move the melody and arpeggios down an octave in every section,
    layer and track that plays them (capping only the top notes is too little), and replace a
    bright program. If the user hears clipping or dropouts the measurements do not show, check
