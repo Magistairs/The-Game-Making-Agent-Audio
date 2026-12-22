@@ -28,11 +28,36 @@ copied and no file is written. The same recording and options give the same outp
 - The same pitch sung twice gives two notes when a short silence lies between the two, or when the
   loudness clearly dips and rises again (under 60 % of its level within 200 ms before and after).
   Without either, it is one long note. A very strong tremolo may be cut by mistake.
+- A short note that glides away from the pitch it was attacked on is one note, on that pitch
+  ([below](#a-gliding-note)).
 - `--transpose` shifts every note, negative to go down.
 - `--correct` also prints a reading corrected to the key (below).
 
 The exit code is 2, with one line on stderr and no notes, when the recording is silent or has no
 clear pitch, is longer than 60 s, or cannot be read.
+
+## A gliding note
+
+A voice often attacks a short note near its pitch, then slides up or down by a semitone or two while
+it fades. The script reads this as one note:
+
+- What follows the attack without a silence is joined to it when it is quieter (under 80 % of the
+  loudest moment of the attack) and the whole lasts 400 ms at most. It stays a note of its own when
+  its pitch is held for a sixteenth (80 ms at least), or when the pitch changed quickly (most of the
+  change within 60 ms), as between two notes sung legato. The joined note keeps the whole duration.
+- The pitch is then the steadiest 60 ms among the loud moments of the first half, instead of the
+  median of the whole note. A short quiet scoop up to a held note is not loud, so it does not count.
+- The key of `--correct` is estimated from these pitches.
+
+Its limits:
+
+- A glide that does not fade, or on a note longer than 400 ms, is read as before: it can pull the note
+  to another pitch or be cut into two notes.
+- On a note under 260 ms, the pieces are joined but the pitch stays the median: so short, a glide and
+  a vibrato look the same. Up to about 300 ms, a wide vibrato on a fading note can still be taken for
+  a glide, and the note read a semitone off.
+- A quieter note, sung legato after a louder one and reached by a slow slide, is joined to it when it
+  is not held steadily for a sixteenth.
 
 ## Correcting an inaccurate voice
 
@@ -78,6 +103,15 @@ What it cannot do:
 
 ## How far it has been tried
 
-On synthetic tones, and on one real recording (17 s, an untrained voice), before the correction
-and the split on loudness existed: only its first 7 notes were read right. Nothing says yet how well
-the correction does on a real voice, so read the notes and listen to them before using them.
+On synthetic tones, and on two real recordings of an untrained voice:
+
+- 17 s, before the correction and the split on loudness existed: only its first 7 notes were read
+  right.
+- 14 s, four phrases of short notes of about 0.3 s, with the correction but before gliding notes were
+  handled: the top note of each phrase, attacked near Bb, glided up by 1 to 2 semitones. The four came
+  out mostly as B, two of them cut in two, and the estimated key was C. The singer preferred a
+  version that plays Bb, in D minor, without confirming the note itself.
+
+The reading of a glide was made from pitches measured on the second recording and tried on synthetic
+copies of them, not on the recording again. Nothing says yet that a real voice is read right, so read
+the notes and listen to them before using them.
