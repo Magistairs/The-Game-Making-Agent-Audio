@@ -1,12 +1,14 @@
-"""Record and check the audio manifest of a project (format: docs/licence-manifest.md)."""
+"""Record and check the audio manifest of a project (format: docs/audio-files.md)."""
 
 import argparse
+import functools
 import json
 import os
 import sys
 from pathlib import Path
 
-MANIFEST = "audio-licences.json"
+MANIFEST = "audio-files.json"
+OLD_MANIFEST = "audio-licences.json"  # read while it is alone; the first write renames it
 AUDIO_DIRS = ("assets/audio", "audio")
 SOUNDFONT_SUFFIXES = {".sf2", ".sf3"}
 SUFFIXES = SOUNDFONT_SUFFIXES | {".wav", ".ogg", ".mp3", ".flac", ".opus", ".m4a", ".aac", ".aif", ".aiff"}
@@ -18,6 +20,22 @@ def manifest_path(project, file):
     root = Path(os.path.abspath(project))
     full = Path(os.path.abspath(root / file))
     return full.relative_to(root).as_posix() if full.is_relative_to(root) else full.name
+
+
+@functools.cache  # one line per run, however often the manifest is read
+def say_left_alone(old):
+    print(f"{old}: left alone, {MANIFEST} is used", file=sys.stderr)
+
+
+def manifest_file(project):
+    """The file to read: MANIFEST, or OLD_MANIFEST in a project that has only that one."""
+    new, old = Path(project) / MANIFEST, Path(project) / OLD_MANIFEST
+    if not old.is_file():
+        return new
+    if not new.is_file():
+        return old
+    say_left_alone(os.path.abspath(old))
+    return new
 
 
 def load(project):
@@ -57,28 +75,31 @@ def add(project, file, kind, source, soundfonts=(), category=None, loop=False):
     entries.append(entry)
     entries.sort(key=lambda e: e["path"])
     text = json.dumps({"files": entries}, indent=2, ensure_ascii=False) + "\n"
-    (Path(project) / MANIFEST).write_text(text, encoding="utf-8")
+    target, current = Path(project) / MANIFEST, manifest_file(project)
+    if current != target and current.is_file():
+        current.replace(target)
+    target.write_text(text, encoding="utf-8")
 
 
 def readable_entries(project):
     """Return the entries that have a path, and a line for each part of the manifest that is broken."""
-    manifest = Path(project) / MANIFEST
+    manifest = manifest_file(project)
     if not manifest.is_file():
         return [], []
     try:
         files = json.loads(manifest.read_text(encoding="utf-8"))["files"]
     except ValueError as error:
-        return [], [f"{MANIFEST}: not valid JSON ({error})"]
+        return [], [f"{manifest.name}: not valid JSON ({error})"]
     except (KeyError, TypeError):  # no "files" in it
         files = None
     if not isinstance(files, list):
-        return [], [f'{MANIFEST}: not an object with a "files" list']
+        return [], [f'{manifest.name}: not an object with a "files" list']
     entries, broken = [], []
     for index, entry in enumerate(files):
         if not isinstance(entry, dict):
-            broken.append(f"{MANIFEST}: files[{index}]: not an object")
+            broken.append(f"{manifest.name}: files[{index}]: not an object")
         elif not (isinstance(entry.get("path"), str) and entry["path"]):
-            broken.append(f"{MANIFEST}: files[{index}]: no path")
+            broken.append(f"{manifest.name}: files[{index}]: no path")
         else:
             entries.append(entry)
     return entries, broken
@@ -120,6 +141,7 @@ def check(project):
         return [f"{project}: not a folder"]
     entries, broken = readable_entries(root)
     used = present_files(root, SUFFIXES)
+    name = manifest_file(root).name
     problems = []  # (path, problem)
     for entry in entries:
         path, source = entry["path"], entry.get("source")
@@ -130,11 +152,11 @@ def check(project):
             used.update(soundfonts)
         # os.path.isfile: False, never an error, on a name the system refuses.
         if entry.get("kind") != "soundfont" and not os.path.isfile(root / path):
-            problems.append((path, f"listed in {MANIFEST}, file missing"))
+            problems.append((path, f"listed in {name}, file missing"))
         if is_project_file(source) and not os.path.isfile(root / source):
             problems.append((path, f"source {source} missing"))
     listed = {entry["path"] for entry in entries}
-    problems += [(path, f"no entry in {MANIFEST}") for path in used - listed]
+    problems += [(path, f"no entry in {name}") for path in used - listed]
     return broken + [f"{path}: {problem}" for path, problem in sorted(problems)]
 
 

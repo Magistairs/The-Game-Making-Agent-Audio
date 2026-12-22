@@ -1,7 +1,7 @@
 """Example song: a driving E minor rock loop for an action game. Format: docs/score-format.md.
 
 Distorted power chords, picked bass, drums and an overdriven lead in the chorus.
-Rendered to action.ogg through MuseScore_General (see audio-licences.json)."""
+Rendered to action.ogg through MuseScore_General (see audio-files.json)."""
 
 E5 = ("E2", "B2", "E3")
 G5 = ("G2", "D3", "G3")

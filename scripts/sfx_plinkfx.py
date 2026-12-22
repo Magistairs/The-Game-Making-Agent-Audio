@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-import licences
+import audio_files
 import measure
 import tools
 
@@ -138,13 +138,13 @@ def finish(wav, category, loop, folder, project, suffixes):
 
 def publish(files, destination, source, category, loop=False):
     """Move the finished sounds into the destination and record them."""
-    licences.load(destination)  # a broken manifest must fail before a file is in the project
+    audio_files.load(destination)  # a broken manifest must fail before a file is in the project
     output = Path(destination) / OUTPUT_DIR
     output.mkdir(parents=True, exist_ok=True)
     for file in files:
         target = output / file.name
         shutil.move(file, target)
-        licences.add(destination, target.absolute(), "sfx", source, category=category, loop=loop)
+        audio_files.add(destination, target.absolute(), "sfx", source, category=category, loop=loop)
         print(f"added {target}")
 
 
@@ -166,7 +166,7 @@ def check_overwrite(project, name, source, suffixes):
     """Refuse to replace a sound of the project that the manifest records from another source."""
     root = Path(project)
     targets = [root / OUTPUT_DIR / (name + suffix) for suffix in suffixes]
-    for entry in licences.load(project):
+    for entry in audio_files.load(project):
         recorded = root / entry["path"]
         # samefile, not the names: on Windows and macOS, Coin.wav is coin.wav.
         if entry.get("source") != source and recorded.exists():

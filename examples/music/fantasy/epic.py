@@ -1,7 +1,7 @@
 """Example song: fantasy, epic: the calm loop's flute theme on horns and trumpet, D minor.
 
 Same chords as the calm loop, now with a string ostinato, choir, timpani and a light snare.
-Rendered to epic.ogg through MuseScore_General (see audio-licences.json)."""
+Rendered to epic.ogg through MuseScore_General (see audio-files.json)."""
 
 DM = ("D3", "F3", "A3")
 BB = ("Bb2", "D3", "F3")
