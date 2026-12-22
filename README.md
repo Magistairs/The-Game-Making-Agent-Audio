@@ -226,6 +226,11 @@ python3 scripts/picture.py <file> <output.png> [--against <other file>]
 # (--candidate is repeated; --start and --fastest are the seconds between two plays)
 python3 scripts/listening_page.py <page.html> --title <title> --candidate <file> <label> [--current <file>] [--music <file>] --start 0.6 --fastest 0.33
 
+# Compare tracks made with and without the plugin, blind and at equal loudness: write the page and
+# its key, then count the answers (protocol: docs/blind-test.md)
+python3 scripts/blind_test.py make <page.html> <key.json> --pair <with> <without> [--pair ...] [--seed <number>]
+python3 scripts/blind_test.py count <key.json> <answers.txt>
+
 # Check that every audio file and SoundFont of a project has a manifest entry
 python3 scripts/audio_files.py check <project>
 
