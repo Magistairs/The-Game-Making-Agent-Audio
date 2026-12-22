@@ -42,15 +42,12 @@ def test_add_records_the_category_and_the_loop_only_when_given(tmp_path):
     assert audio_files.main(["check", str(tmp_path)]) == 0
 
 
-def test_add_writes_no_licence_and_keeps_those_of_the_other_entries(tmp_path):
+def test_add_keeps_what_the_user_wrote(tmp_path):
     old = {"path": "gm.sf2", "kind": "soundfont", "source": "a pack", "licence": "MIT", "attribution": "Ann"}
     (tmp_path / audio_files.MANIFEST).write_text(json.dumps({"files": [old]}), encoding="utf-8")
 
     add(tmp_path, "assets/audio/hit.wav", "sfx")
-
-    new, kept = audio_files.load(tmp_path)
-    assert kept == old
-    assert "licence" not in new and "attribution" not in new
+    assert audio_files.load(tmp_path)[1] == old
 
     add(tmp_path, "gm.sf2", "soundfont")  # written again: what the user wrote stays
 

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import audio_files
 import measure
+import render_music
 import sfx_layers
 import sfx_plinkfx
 import tools
@@ -81,8 +82,6 @@ def render_song(root, entry, source, folder):
         raise Skipped(f"source is not a song file of the project: {source}")
     if not entry["path"].lower().endswith(".ogg"):
         raise Skipped("render_music.py only writes .ogg files")
-    import render_music  # needs mido, which a project with sound effects only does without
-
     try:
         if render_music.render(root, source, soundfonts[0], entry["path"], destination=folder):
             return None
@@ -111,7 +110,7 @@ def render(root, entry, folder):
                 file = render_sound(root, entry, source, category, folder)
             else:
                 file = render_song(root, entry, source, folder)
-    except (tools.MissingTool, ImportError, ValueError, OSError, KeyError, TypeError) as error:
+    except (tools.MissingTool, ValueError, OSError, KeyError, TypeError) as error:
         raise Failed(str(error)) from error
     if file is None:
         lines = output.getvalue().splitlines()

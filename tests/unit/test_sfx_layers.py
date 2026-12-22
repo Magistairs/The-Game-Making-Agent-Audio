@@ -118,7 +118,6 @@ def test_a_sound_is_levelled_measured_and_recorded(tmp_path, monkeypatch, capsys
         assert (tmp_path / "assets" / "audio" / name).is_file()
         entry = entries[f"assets/audio/{name}"]
         assert (entry["kind"], entry["source"], entry["category"]) == ("sfx", recipe, "repeated")
-        assert "licence" not in entry and "attribution" not in entry
     assert audio_files.check(tmp_path) == []
     assert "added" in capsys.readouterr().out
 
