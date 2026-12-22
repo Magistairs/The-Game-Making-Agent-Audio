@@ -15,9 +15,10 @@ Free: local tools only, no API key.
 
 Instrumental music, as a seamless loop (the default) or as a piece with a beginning, a build
 and an ending that plays once (menu theme, cutscene, trailer, credits), that General MIDI
-instruments and a drum kit can play: chiptune and electronic (with a fitting SoundFont), orchestral, folk, pop, rock, jazz, ambient. The
-quality is that of the SoundFont. The melody is written for the project; it must not copy an
-existing one.
+instruments and a drum kit can play: chiptune and electronic (with a fitting SoundFont),
+orchestral, folk, pop, rock, jazz, ambient. The quality is that of the SoundFont. The melody is
+written for the project, or is the user's own (typed, or hummed into a recording or read from
+their picture, and confirmed); it must not copy an existing one.
 No voice, no effects beyond the SoundFont and FluidSynth's defaults. Layers and variants of a
 loop: see `music-adaptive`.
 

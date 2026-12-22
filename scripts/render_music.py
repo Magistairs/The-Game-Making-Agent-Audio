@@ -47,6 +47,9 @@ PIECE_FADE_SECONDS = 5
 # Kept after the last sound of a piece, faded to zero: under the trailing silence limit of music.
 PIECE_END_SECONDS = 0.25
 OGG_QUALITY = 5
+# Kept under the true peak limit of measure.py in a preview, which no measurement checks
+# afterwards: the Vorbis encoder can raise the peak a little.
+PREVIEW_HEADROOM_DB = 0.5
 # For a song with layers, loop and layers alike: the layers only sum to the loop as closely as
 # Vorbis keeps each of them, so it gets its highest quality (files about 3 times larger).
 LAYERED_OGG_QUALITY = 10
@@ -406,10 +409,31 @@ def render_set(project, source, declared, soundfont, output, destination):
     return 0
 
 
-def render(project, song, soundfont, output, destination=None, piece=False):
+def render_preview(midi, soundfont, output):
+    """Write a melody alone, once through with its ring: not a loop, not checked, not recorded."""
+    if len(midi.tracks) != 1:
+        raise ValueError("a preview takes a song with one instrument, the melody alone")
+    targets = measure.load_targets()
+    with tempfile.TemporaryDirectory() as temporary:
+        folder = Path(temporary)
+        [stem] = render_stems(midi, soundfont, folder)
+        result = measure.measure(stem, False, targets)[0]
+        loudness = result["integrated loudness"]
+        target = targets["categories"]["music"]["loudness_lufs"]
+        wanted = 0 if loudness is None else target - loudness
+        room = measure.MAX_TRUE_PEAK_DBTP - PREVIEW_HEADROOM_DB - result["true peak"]
+        ogg = folder / "preview.ogg"
+        encode(stem, min(wanted, room), ogg, OGG_QUALITY)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(ogg, output)
+    return 0
+
+
+def render(project, song, soundfont, output, destination=None, piece=False, preview=False):
     """Write the loop, its layers, its variants and their manifest entries if all of them pass.
 
     A file that defines SET is a track set: see render_set. A piece is a single file.
+    With `preview`, only the melody is written, with no manifest entry: see render_preview.
     With `destination`, they go to that folder instead of the project.
     Return the exit code of the measurement.
     """
@@ -431,7 +455,7 @@ def render(project, song, soundfont, output, destination=None, piece=False):
                 f"{song}: defines {' and '.join(adaptive)}, which are loops: "
                 "--piece only renders a song without them"
             )
-    if "SET" in module:
+    if "SET" in module and not preview:
         if not output.lower().endswith(".json"):
             raise AdaptiveMusic(f"{song}: a track set: the output is its manifest, a .json file")
         return render_set(project, song, module["SET"], soundfont, output, destination)
@@ -439,6 +463,8 @@ def render(project, song, soundfont, output, destination=None, piece=False):
     midi = score_midi(module, song, song)
     if not output.lower().endswith(".ogg"):
         raise ValueError(f"{output}: the output of a song must be an .ogg file")
+    if preview:
+        return render_preview(midi, soundfont, destination / output)
     variants = {
         name: score_midi(module, song, f"{song}: variant {name}", **chosen)
         for name, chosen in options.items()
@@ -517,9 +543,14 @@ def main(argv=None):
         "-o", "--output", required=True,
         help=f"OGG file to write, or the .json manifest of a track set; {relative}",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--piece", action="store_true",
         help="the song has an ending and does not loop: keep what rings after its last note",
+    )
+    mode.add_argument(
+        "--preview", action="store_true",
+        help="write a one-instrument melody alone, once through: no loop checks, no manifest entry",
     )
     args = parser.parse_args(argv)
     if not args.output.lower().endswith((".ogg", ".json")):
@@ -527,7 +558,9 @@ def main(argv=None):
 
     project = Path(args.project).resolve()
     try:
-        return render(project, args.song, args.soundfont, args.output, piece=args.piece)
+        return render(
+            project, args.song, args.soundfont, args.output, piece=args.piece, preview=args.preview
+        )
     except (tools.MissingTool, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
