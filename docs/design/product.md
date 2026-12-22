@@ -23,9 +23,9 @@ Current milestone: M3, sounds that pass the listening (see [Third milestone](#th
 
 A Claude Code plugin of **processes** that make a game's audio: sound effects and music.
 Each process is a skill that produces audio, along with a **process sheet** that states:
-whether it can run unattended or needs a human step, its cost and API keys, the licence of
-its output, the styles it covers, and how its output is checked. A project, or any agent
-working in it, can pick a process from these facts instead of guessing.
+whether it can run unattended or needs a human step, its cost and API keys, the styles it
+covers, and how its output is checked. A project, or any agent working in it, can pick a
+process from these facts instead of guessing.
 
 It is a standalone domain plugin. It does not depend on any other plugin, and nothing in
 this repository refers to one, except its family name ("The Game Making Agent: Audio", plugin
@@ -58,10 +58,9 @@ Pillars, each checked by a test:
 2. **Every output is measured.** Each produced sound passes the automatic measurement
    (duration, peak, loudness, silence, loop seam) before it is committed. A layer of an
    adaptive set is not checked for loudness (see [Second milestone](#second-milestone)).
-3. **No licence handling** (decided on 2026-12-22, PR #333). The plugin neither refuses, asks
-   for, records nor reports a licence; `audio-licences.json` stays as a technical list of the
-   project's files, used by `rebuild.py` and `measure.py --all`. The code follows in #331 and
-   #332: until then, the descriptions of built features below still mention licences.
+3. **No licence handling** ([decision](decisions.md) of 2026-12-22). The plugin neither refuses,
+   asks for, records nor reports a licence or a credit; `audio-files.json` is a technical list of
+   the project's files, used by `rebuild.py` and `measure.py --all`.
 
 Anti-pillars:
 
@@ -79,14 +78,15 @@ Anti-pillars:
   it is not a process and has no sheet.
 - An `audio` skill (`/tgma-audio:audio`) of guidance for planning or reviewing a game's sound
   design, music, audio feedback and mixing, in three guides (`sound-design.md`, `music.md`,
-  `mixing.md`). It renders nothing and calls no script, so it is not a process and has no sheet;
+  `mixing.md`). The guides name the scripts that make some of their checks (`measure.py`,
+  `listening_page.py`). It renders nothing, so it is not a process and has no sheet;
   it is not the entry skill that picks a process.
-- Each skill's description starts with `Use when`, followed by the use case, and a unit test
-  checks it. The skills name each other with the plugin prefix (`tgma-audio:setup`).
+- Each skill's description starts with `Use when`, followed by the use case, and has at most 220
+  characters, since every session loads all of them; unit tests check both. The skills name each other with the plugin prefix (`tgma-audio:setup`).
 - Python scripts in `scripts/` render and measure (see [stack.md](stack.md)). Sources
   (recipes, scores) and outputs live in the project that uses the plugin (for example
-  `audio/src/` and `assets/audio/`), with the licence manifest `audio-licences.json` at its
-  root ([licence-manifest.md](../licence-manifest.md)).
+  `audio/src/` and `assets/audio/`), with the manifest `audio-files.json` at its
+  root ([audio-files.md](../audio-files.md)).
 - The user chooses the sound of each track: genre, SoundFont, instruments, tempo, and melody
   (typed as notes) if they have one. `music-soundfont` proposes 2 or 3 options that fit the
   genre, plus "choose for me" ([decision](decisions.md)). `music-soundfont` asks for them in an
@@ -129,8 +129,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   no sound, and keeps the raw WAV, both results and the ffmpeg logs in
   `.tgma/state/sfx-mismatch/<sound>/` of the project, never in a temporary destination), encodes the OGG with
   ffmpeg, measures each file it keeps against the `ui`, `repeated` or `impact` target (and the loop seam
-  for a loop sound), then writes them to `assets/audio/` and records them as CC0-1.0 in the
-  licence manifest. `--format ogg|wav|both` (default `both`) chooses the files kept; the skill
+  for a loop sound), then writes them to `assets/audio/` and records them in the
+  manifest. `--format ogg|wav|both` (default `both`) chooses the files kept; the skill
   passes `--format ogg` for a web game that loads OGG, so that a build copying `assets/` does
   not ship both. It never limits or compresses, so a peaky sound can still miss its targets: a
   sound that fails is not written, and the skill offers another one (or, for a recipe of the
@@ -141,7 +141,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   category, description), so that an agent under a command allowlist can pick a sound without
   running plinkfx itself; the skill renders a known name directly, otherwise lists one category
   (its list of category names must match the pinned plinkfx, a functional test checks it), and
-  keeps the unfiltered list for broad discovery. It checks for Node.js before running plinkfx and gives its install
+  keeps the unfiltered list for broad discovery. `--show <sound>` prints the parameters of a
+  catalogue sound as JSON, the start of a recipe. It checks for Node.js before running plinkfx and gives its install
   line when it is missing. With the measurements of each sound it prints its shape (`--describe`,
   below), as information, which the skill reads against the request before the human listens.
   When no catalogue sound fits, the skill makes a recipe of the project: its guide
@@ -159,7 +160,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   genre, SoundFont, instruments and tempo (2 or 3 options and "choose for me", one answer may
   hand over the rest) and optionally a typed melody (notes such as `C4 D4 E4`) that becomes the
   song's theme; it skips what the request settles, offers no choice that breaks the crossfade
-  of two loops, and asks no licence question (see [Interface](#interface)). It then writes the
+  of two loops (see [Interface](#interface)). It then writes the
   song, with a melody of its own when none was typed, and runs the score lint (below) before the
   render: it changes the song for each finding, or keeps it when the style wants it and names it
   in the hand-over. Moods of one theme that the game crossfades between are written from the
@@ -170,10 +171,9 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   memory). ffmpeg mixes the stems
   (gain per instrument from the song's `MIX`, stereo position from its `PAN`), wraps the tail that rings past the end back
   onto the start of the loop and exports an OGG at the `music` loudness target. The loop is
-  measured, loop seam included, then written and recorded with the licence and attribution of
-  its SoundFont, left empty when the SoundFont has none. A SoundFont without an entry gets one,
-  with an empty licence and no source, once the render passes; an existing entry is never
-  changed. No WAV is kept. `--soundfont` takes a path
+  measured, loop seam included, then written and recorded with the
+  SoundFont it used. A SoundFont without an entry gets one, with no source, once the render
+  passes; an existing entry is never changed. No WAV is kept. `--soundfont` takes a path
   or a file name, searched in the project's audio folders and the system SoundFont folders, and
   may be omitted when the manifest has one SoundFont.
 - **Shared measurement tool** (`scripts/measure.py`, targets in
@@ -205,7 +205,9 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   mistake in the structure of the song (no `SONG`, a missing key, a bad tempo, an empty
   instrument or section list, an unknown section in the form) gives one sentence,
   `<file>: <message>`, and exit code 2, in `score.py` and `render_music.py` alike. This is the
-  first step of the music process.
+  first step of the music process. Without mido, `score.py`, `render_music.py`, `lint_score.py`
+  and `direction.py` still print their help, and give its install line with exit code 2 when they
+  need it.
 - **Score lint** (`scripts/lint_score.py`, see [score-format.md](../score-format.md#lint)):
   before any render, prints one line per fault of writing that a song's notes show: notes out
   of the key's scale, flat velocity across the song, chords in the low register, an instrument
@@ -215,16 +217,15 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   notes, never a verdict on the music (anti-pillar 1), and never blocks a render. It exits 1 with
   findings (0 with `--report`) and 2 on a song that cannot be loaded. `music-soundfont` and
   `music-adaptive` run it before a render.
-- **Licence manifest** (`scripts/licences.py`): `add`, `check` and `credits`. It also records
-  each sound's category and whether it loops, for `measure.py --all`. `check` names each problem
-  on its own line, sorted by path: a missing entry or licence, an entry whose file or project
-  source (`.json` or `.py`) is missing, and a malformed manifest, without a traceback
-  ([licence-manifest.md](../licence-manifest.md)). `credits` prints the unique, sorted credit
-  lines (`<attribution> (<licence>)`) the game owes for its audio files and their SoundFonts,
-  or writes them to a file with `--output`; it exits 1 on a file or SoundFont without an entry
-  or with an empty licence, and names each one.
+- **Manifest of audio files** (`scripts/audio_files.py`, format in
+  [audio-files.md](../audio-files.md)): `add` and `check` on the project's `audio-files.json`,
+  which holds each file's path, kind, source, SoundFonts, category and whether it loops. `check`
+  names each problem on its own line, sorted by path: a missing entry, an entry whose file or
+  project source (`.json` or `.py`) is missing, and a malformed manifest, without a traceback. It
+  checks no licence. A project that only has the former `audio-licences.json` is read from it, and
+  the first write renames it; fields the user added to an entry are kept.
 - **Rebuild** (`scripts/rebuild.py`, see
-  [licence-manifest.md](../licence-manifest.md#rebuilding)): renders every `sfx` and `music`
+  [audio-files.md](../audio-files.md#rebuilding)): renders every `sfx` and `music`
   entry of a project's manifest again from its recorded source, with the script that made it,
   and prints one line per file: `same`, `changed` (duration, true peak and loudness before and
   after) or `skipped: <reason>`. Without `--check` it replaces a changed file and updates its
@@ -283,10 +284,11 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   shell expands the command before any script check. Every path in the skills' commands is
   double-quoted, and a unit test checks it.
 - **Examples** (`examples/`): 24 loops written as songs, 8 styles in three moods each
-  (`music/<style>/calm`, `epic`, `action`), all rendered through MuseScore_General from a
+  (`music/<style>/calm`, `epic`, `action`; separate loops, each at its own tempo, not made to
+  crossfade), all rendered through MuseScore_General from a
   request that gave only a genre and a use (seven had their melody moved one octave down later,
   since that register was refused by ear in a game), and two sound effects made from plinkfx recipes
-  (`sfx/sword-clash.json`, `sfx/shotgun-low.json`), with their OGG files and their own licence manifest; the README
+  (`sfx/sword-clash.json`, `sfx/shotgun-low.json`), with their OGG files and their own manifest; the README
   links to them. `night_walk.py`, with no OGG, is the sample song the `music-soundfont` skill
   points to.
 
@@ -294,7 +296,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
 
 - **`music-adaptive`** (`skills/music-adaptive/`, `scripts/render_music.py`): from one song
   file, the full loop plus its layers and variants below, measured as decided in
-  [Second milestone](#second-milestone), each recorded in the licence manifest, and written
+  [Second milestone](#second-milestone), each recorded in the manifest, and written
   only if all of them pass. The skill picks layers when the same music gets fuller, or goes on
   under a part added while an event lasts (a boss is alive), and a track set when the game moves
   to a clearly different piece. When a request names stages or a boss, it asks before composing
@@ -316,8 +318,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   a key per track) and `switch_bars` (a switch point every that many bars, 1 by default). Before
   anything is rendered, a track whose tempo, metre or key differs from the set, whose loop is
   not a whole number of bars, or that declares `LAYERS` or `VARIANTS` is refused. The whole set is
-  rendered through one SoundFont, each track with its own `MIX` and `PAN`. Each track is rendered and measured as a full `music` loop, `<output name>-<track>.ogg`, and recorded in the
-  licence manifest; only if all of them pass, `-o` (a `.json` file) receives the set manifest:
+  rendered through one SoundFont, each track with its own `MIX` and `PAN`. Each track is rendered and measured as a full `music` loop, `<output name>-<track>.ogg`, and recorded in
+  `audio-files.json`; only if all of them pass, `-o` (a `.json` file) receives the set manifest:
   `sample_rate` and, per track, `file`, `loop_samples`, `tempo` and `switch_points` (samples from
   the loop start, each rounded on its own). It ships no switching logic (anti-pillar 2): the
   `music-adaptive` skill (menu music stays with `music-soundfont`) shows in prose and a Web Audio example how
@@ -331,7 +333,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
 
 - **`sfx-layers`** (`skills/sfx-layers/`, `scripts/sfx_layers.py`): one-shot sound effects mixed
   from recordings the user brings, with ffmpeg only. `excerpt` cuts up to 4 s of a recording into
-  `audio/recordings/` (mono) and records its source. `render` mixes a recipe `<name>.layers.json` of three kinds of layers, `recording` (at
+  `audio/recordings/` (mono) and records it, with its source when `--source-file` gives one (a text
+  file, so that no shell expands what a third party wrote). `render` mixes a recipe `<name>.layers.json` of three kinds of layers, `recording` (at
   least one), `thump` (a sine that slides down) and `noise` (a band of pink noise), with an optional
   soft saturation. The sound is then levelled, trimmed, measured and written like a `sfx-plinkfx`
   sound (two measurements before each correction, the `ui`, `repeated` or `impact` target, printed
@@ -366,7 +369,7 @@ the project's audio folders or the usual system folders). It
 prints one `ok` or `missing` line per item, with the Linux and Windows install lines for a
 missing one, and installs nothing. An installed soundfont is `ok` at once, with or without a
 manifest entry, and the path of each one is listed under that line, so that the music skills can
-offer them; a licence manifest that cannot be read is reported and makes the check fail. So does
+offer them; an audio manifest that cannot be read is reported and makes the check fail. So does
 a `runnable-scripts.json` of the plugin (see [Interface](#interface)) that is missing or does not
 list these two render scripts: the plugin is then to be updated or reinstalled, and an interactive
 session can still render.
@@ -498,10 +501,9 @@ plugin (the user provides the recordings), and runtime playback logic (anti-pill
 
 - A process writes a file into the project only after it passes the measurement; a failure
   leaves the project unchanged.
-- Every file a process writes gets its entry in `audio-licences.json`, with the SoundFonts it
-  used.
-- The plugin neither refuses, asks for, records nor reports a licence (pillar 3; the code follows
-  in #331 and #332).
+- Every file a process writes gets its entry in `audio-files.json`, with the SoundFonts it
+  used. The fields that the user added to an entry are never deleted.
+- The plugin neither refuses, asks for, records nor reports a licence (pillar 3).
 - No skill or script installs a tool or downloads anything: they say what is missing and
   give the install line.
 - The same score and options always give the same MIDI bytes; renders are deterministic (the
