@@ -6,6 +6,8 @@ The layer sum test alone runs the real ffmpeg.
 import array
 import json
 import math
+import re
+import shlex
 import threading
 import time
 import wave
@@ -55,6 +57,30 @@ def commands(monkeypatch, tmp_path):
         render_music.measure, "measure", lambda *a: ({"integrated loudness": -30.0}, False)
     )
     return ran, rendered
+
+
+def test_the_skill_preview_is_written_outside_the_assets_and_not_recorded(
+    monkeypatch, tmp_path, commands
+):
+    skill = Path(__file__).resolve().parents[2] / "skills/music-soundfont/SKILL.md"
+    text = re.sub(r"\\\n\s*", "", skill.read_text(encoding="utf-8"))
+    (line,) = [l for l in text.splitlines() if "render_music.py" in l and "--preview" in l]
+    args = shlex.split(line)[2:]
+    args = [{"<project folder>": ".", "<name of the SoundFont>": "font.sf2"}.get(a, a) for a in args]
+    melody = next(a for a in args if a.endswith(".py"))
+    (tmp_path / melody).parent.mkdir(parents=True)
+    (tmp_path / melody).write_text(track_song(1), encoding="utf-8")
+    monkeypatch.setattr(render_music.measure, "main", lambda argv: pytest.fail("not a loop"))
+    peaky = {"integrated loudness": -30.0, "true peak": -6.0}
+    monkeypatch.setattr(render_music.measure, "measure", lambda *a: (peaky, False))
+
+    assert render_music.main(args) == 0
+
+    assert (tmp_path / args[args.index("-o") + 1]).is_file()
+    assert audio_files.check(tmp_path) == []  # no audio file in the game's folders without an entry
+    assert not (tmp_path / audio_files.MANIFEST).exists()
+    encode = commands[0][-1]  # -30 LUFS asks for +12 dB, the true peak only leaves 4.5
+    assert encode[encode.index("-af") + 1] == "volume=4.50dB"
 
 
 @pytest.mark.parametrize("measured", [0, 1])
