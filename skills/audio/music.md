@@ -34,7 +34,8 @@ The music: style, structure, loops and transitions, and how it follows play.
 ## How to verify
 
 - A test checks every track exists, loads and is set to loop.
-- A script can measure a file's duration and loop points.
+- A script can measure a file's duration and loop points: this plugin's
+  `scripts/measure.py --category music --loop` prints the duration and checks the loop seam.
 - Whether the music fits and how often it repeats is the human's call. Give them one short
   preview that plays each transition in order (track, event in, event out, next track) with its
   times, and ask them to listen on a phone too when it is a target.
