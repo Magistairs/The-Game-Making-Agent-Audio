@@ -1,4 +1,4 @@
-"""Render a plinkfx sound into a project, correct its level and silence, measure it, record its CC0 licence.
+"""Render a plinkfx sound into a project, correct its level and silence, measure it, record it.
 
 Exit code: 0 the sound is in the project, 1 it has a defect, 2 it could not be made.
 The shape of each sound (attack, ring, centre, bands) is printed with its measurements.
@@ -136,15 +136,15 @@ def finish(wav, category, loop, folder, project, suffixes):
     return files, 0
 
 
-def publish(files, destination, source, licence, category, attribution="", loop=False):
-    """Move the finished sounds into the destination and record their licence."""
+def publish(files, destination, source, category, loop=False):
+    """Move the finished sounds into the destination and record them."""
     licences.load(destination)  # a broken manifest must fail before a file is in the project
     output = Path(destination) / OUTPUT_DIR
     output.mkdir(parents=True, exist_ok=True)
     for file in files:
         target = output / file.name
         shutil.move(file, target)
-        licences.add(destination, target.absolute(), "sfx", source, licence, attribution, category=category, loop=loop)
+        licences.add(destination, target.absolute(), "sfx", source, category=category, loop=loop)
         print(f"added {target}")
 
 
@@ -204,7 +204,7 @@ def make(project, sound, category, replace=False, suffixes=FORMATS["both"], take
                     print(f"variant {target_name} failed: no variant was written")
                 return code
             files += finished
-        publish(files, destination, source, "CC0-1.0", category, loop=bool(loop))
+        publish(files, destination, source, category, loop=bool(loop))
     return 0
 
 

@@ -26,7 +26,7 @@ def test_a_louder_file_is_reported_as_outlier(tmp_path, capsys):
     tools.require("ffmpeg")
     for name, amplitude in (("a.wav", ON_TARGET), ("b.wav", ON_TARGET), ("loud.wav", 2 * ON_TARGET)):
         write_wav(tmp_path / name, amplitude)
-        licences.add(tmp_path, name, "music", "test", "MIT", category="music")
+        licences.add(tmp_path, name, "music", "test", category="music")
 
     assert measure.main(["--all", str(tmp_path)]) == 1
 

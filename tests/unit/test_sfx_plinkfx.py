@@ -64,9 +64,9 @@ def test_pipeline_order_and_failed_measurement(tmp_path, monkeypatch, measured):
         assert checked == [(".wav", 4), (".ogg", 4)]
         assert outputs == ["audio-licences.json", "coin.ogg", "coin.wav"]
         entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
-        assert [(e["path"], e["licence"], e["category"], e.get("loop")) for e in entries] == [
-            ("assets/audio/coin.ogg", "CC0-1.0", "impact", None),
-            ("assets/audio/coin.wav", "CC0-1.0", "impact", None),
+        assert [(e["path"], e["category"], e.get("loop")) for e in entries] == [
+            ("assets/audio/coin.ogg", "impact", None),
+            ("assets/audio/coin.wav", "impact", None),
         ]
 
 
@@ -119,8 +119,8 @@ def test_variants_are_written_as_takes(tmp_path, monkeypatch, options, suffixes)
     assert len([args for args in commands if "-af" in args]) == 3  # the gain of each take
     assert sorted(path.name for path in (tmp_path / "assets" / "audio").iterdir()) == names
     entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
-    assert [(e["path"], e["source"], e["licence"], e["attribution"]) for e in entries] == [
-        (f"assets/audio/{name}", "plinkfx sound coin", "CC0-1.0", "") for name in names
+    assert [(e["path"], e["source"]) for e in entries] == [
+        (f"assets/audio/{name}", "plinkfx sound coin") for name in names
     ]
 
 
@@ -159,8 +159,8 @@ def test_recipe_of_the_project(tmp_path, monkeypatch):
     # plinkfx gets a copy in the temporary folder, never a path of the project.
     assert [args[1:3] for args in commands[:2]] == [["show", "sword-clash.json"], ["render", "sword-clash.json"]]
     entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
-    assert [(e["path"], e["source"], e["licence"]) for e in entries] == [
-        (f"assets/audio/sword-clash.{suffix}", "audio/sfx/sword-clash.json", "CC0-1.0") for suffix in ("ogg", "wav")
+    assert [(e["path"], e["source"]) for e in entries] == [
+        (f"assets/audio/sword-clash.{suffix}", "audio/sfx/sword-clash.json") for suffix in ("ogg", "wav")
     ]
 
 
