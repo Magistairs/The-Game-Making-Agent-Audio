@@ -56,7 +56,7 @@ def measure_twice(wav, targets, evidence, category):
     """Measure a file twice: a suspected wrong measurement once gave a gain 7.7 dB off (issue 257).
 
     A gain or a cut is never made from a doubtful measurement. When the two differ, the raw
-    file measured, both results and both ffmpeg logs are kept in a folder of `evidence`, named in the error.
+    file measured, both results and the ffmpeg logs are kept in a folder of `evidence`, named in the error.
     """
     logs = []
     result, _ = measure.measure(wav, False, targets, False, logs, category)

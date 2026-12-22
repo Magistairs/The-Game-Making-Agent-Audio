@@ -24,6 +24,12 @@ def test_example_song_renders_to_midi(path, tmp_path):
         score.check_layers(module["LAYERS"], module["SONG"]["instruments"])
 
 
+@pytest.mark.parametrize("path", sorted((EXAMPLES / "sfx").glob("*.json")), ids=lambda path: path.name)
+def test_example_recipe_has_layers_and_a_rendered_sound(path):
+    assert json.loads(path.read_text(encoding="utf-8"))["layers"]
+    assert (EXAMPLES / f"{path.stem}.ogg").is_file()
+
+
 def test_every_example_ogg_has_a_licence():
     licences = {entry["path"]: entry.get("licence", "").strip() for entry in ENTRIES}
     audio = [path.relative_to(EXAMPLES).as_posix() for path in EXAMPLES.rglob("*.ogg")]

@@ -1,6 +1,6 @@
 # The Game Making Agent: Audio — product design
 
-Current milestone: M2, adaptive music (see [Second milestone](#second-milestone))
+Current milestone: M3, sounds that pass the listening (see [Third milestone](#third-milestone))
 
 ## Design status
 
@@ -111,11 +111,11 @@ Planned processes (final scope):
 | Kind | Process | Run mode |
 |---|---|---|
 | SFX | Synthesis through plinkfx (an existing plugin, see [market.md](market.md)): this process adds the sheet, a gain and silence correction, and the licence manifest | unattended |
-| SFX | Processing of recordings or free packs (trim, normalise, variations) | unattended once files exist |
+| SFX | Processing of recordings or free packs (trim, normalise, variations, and layers of excerpts with a synthesised low end and noise: prototype of the current milestone, M3) | unattended once files exist |
 | SFX | BYOK generation | human step |
 | Music | Song as code → MIDI → one stem per instrument through soundfonts → scripted mix and export | unattended once tools and soundfonts are installed |
 | Music | Processing of BYOK or free tracks (loop cut, normalise) | unattended once files exist |
-| Music | Adaptive music (`music-adaptive`: layers and variants from one score, or a track set from one score per track; current milestone, M2) | unattended |
+| Music | Adaptive music (`music-adaptive`: layers and variants from one score, or a track set from one score per track; M2) | unattended |
 
 Plus one shared measurement tool used by every process. SFX synthesis is not rebuilt here: plinkfx already does it, with its own measurement, so this plugin's own work is the music.
 
@@ -129,9 +129,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   `.tgma/state/sfx-mismatch/<sound>/` of the project, never in a temporary destination), encodes the OGG with
   ffmpeg, measures each file it keeps against the `ui`, `repeated` or `impact` target (and the loop seam
   for a loop sound), then writes them to `assets/audio/` and records them as CC0-1.0 in the
-  licence manifest. It prints the shape of each sound (the lines of `--describe`) as
-  information, and the skill reads it against the request before the hand-over; `recipes.md`
-  of the skill says what a recipe field does and which change answers a remark. `--format ogg|wav|both` (default `both`) chooses the files kept; the skill
+  licence manifest. `--format ogg|wav|both` (default `both`) chooses the files kept; the skill
   passes `--format ogg` for a web game that loads OGG, so that a build copying `assets/` does
   not ship both. It never limits or compresses, so a peaky sound can still miss its targets: a
   sound that fails is not written, and the skill offers another one (or, for a recipe of the
@@ -179,8 +177,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   which leaves room for the gap of a double beep; 1 s for music, one beat at 60 BPM; a shorter
   dip than 1 ms is a wave crossing zero), a true peak
   above -1 dBTP, a loudness more than 2 LU from the category target (`ui` -20, `repeated` -24, `impact` -16,
-  `music` -18 LUFS; not checked under 400 ms, except in `repeated`, which measures a shorter
-  one-shot with silence added after it), leading or trailing silence below -60 dBFS
+  `music` -18 LUFS; not checked under 400 ms), leading or trailing silence below -60 dBFS
   longer than the category limit (0.1 s for SFX, 0.5 s for music), or a clicking loop seam.
   Duration is reported, not checked. For music it also prints the width (`side under mid`, in dB),
   as information only, never a failure. A layer is measured with no category target: true peak,
@@ -253,7 +250,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   interactive session, the skill offers to play it with `ffplay`, never giving a verdict.
   To compare several sounds, or a new sound with the game's current one, `sfx-plinkfx` builds
   a listening page (below) and, with a current sound, reports each candidate's difference in
-  maximum momentary loudness (in true peak under 0.4 s outside `repeated`), its spectral centre and its high band. `music-soundfont` and `music-adaptive` also report the
+  maximum momentary loudness (in true peak under 0.4 s). `music-soundfont` and `music-adaptive` also report the
   measured values and what to listen for, with the style and mood of the audio direction used
   (or that the project has none). `music-soundfont` also names the instruments, the SoundFont, the
   tempo and who chose the melody (the user or the agent), and `music-adaptive` asks the user to hear the layers alone
@@ -422,6 +419,33 @@ Exit criteria:
    entirely silent layer is such a failure; leading or trailing silence in a layer is not.
 7. The same test project renders a transposed variant: a variant made with `--transpose`
    leaves the drums unchanged and passes `measure.py --category music --loop`.
+
+## Third milestone
+
+**M3: sounds that pass the listening.** Sound effects and music alike ([decision](decisions.md) of
+2026-12-21). In a real game, the six weapon sounds made with `sfx-plinkfx` were all replaced by
+ear, and the music was sent back several times; the plugin learned nothing from it. M3 puts what
+those listening rounds taught into the processes.
+
+- **Layered sound effects, a prototype.** A process that builds a sound from layers written in a
+  recipe: excerpts of recordings the user provides, plus a synthesised low end and noise, mixed
+  by ffmpeg, levelled, measured and recorded with the licence of each source. It is judged by ear
+  on three weapon sounds of a real game (shotgun, sniper, grenade), made again by the plugin
+  alone, before the process is adopted or dropped.
+- **A method in `sfx-plinkfx`.** How to make and change a recipe (what each parameter does, which
+  one answers "too high", "too dry", "no weight"), and the measured shape of each candidate
+  (`measure.py --describe`) read against the request before the human listens.
+- **Music.** The faults that listening found (melodies and arpeggios too high, a passage clearly
+  quieter than the rest) are reported by the tools before a loop is handed over, and one track of
+  a set is approved by ear before the others are written.
+- **Melody from a voice recording or a picture, a prototype** (decision of 2026-12-15).
+
+How it is judged: the number of listening rounds before the owner accepts a sound, and whether
+the sound stays in the game. This is one owner's ear on a few kinds of sound: a value learned
+from it (a share of high frequencies, a level) is reported as information, never a failed check.
+
+Out: BYOK generation, the Reaper back-end, a synthesis engine of our own, any download by the
+plugin (the user provides the recordings), and runtime playback logic (anti-pillar 2).
 
 ## Test strategy
 

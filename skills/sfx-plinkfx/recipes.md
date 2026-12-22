@@ -30,7 +30,7 @@ seconds, frequencies in Hz. A field left out keeps its default.
 | `bits`, `rate` | bit depth and sample rate reduction: grit, retro |
 | `vary`, `varyF`, `varyG` | spread between the takes of `--variants`: pitch in semitones (default 0.4), brightness in semitones, level per layer in dB |
 | `loop` | a seamless loop instead of a one-shot |
-| `gain`, `limit` | level and limiter of plinkfx. The script sets the final level from `--category`: to make a sound louder or quieter, change the category, not `gain` |
+| `gain`, `limit` | level and limiter of plinkfx. The script sets the final level from `--category`, so `gain` changes nothing there. Exception: a `ui` or `impact` one-shot under 0.4 s keeps the level of its render, so `gain` makes it louder or quieter, within the true peak limit |
 
 ## One layer per job
 
@@ -75,10 +75,35 @@ listening had 0 to 2.4 % of their energy in the high band and a `centre` between
 2600 Hz; the owner called sounds of that kind "too high: glass, small bells". For a sound that
 repeats during play, start with candidates under 5 % in the high band.
 
+## What one listening showed
+
+One owner, one sound, in 2026: a shotgun shot that repeats, compared on a listening page with
+the sound the owner had chosen by ear for their game (a mix of recordings).
+
+| Candidate | Shape | Heard as |
+|---|---|---|
+| The catalogue `shotgun` | `centre` 1812 Hz, high band 18.6 %, `ring` 0.62 s | bad |
+| The same with a lower `lp` only | `centre` 477 Hz, high band 1.1 % | bad |
+| The same, darker and shorter | high band near 1 %, `ring` 0.41 s | bad |
+| A recipe shaped on the chosen sound (step 2 above): `${CLAUDE_PLUGIN_ROOT}/examples/sfx/shotgun-low.json` | `centre` 479 Hz, low band 65.5 %, middle band 33.8 %, high band 0.7 %, `ring` 0.29 s | the same as the chosen sound |
+
+What it changes in the method:
+
+- **A sound the user already chose is the best guide.** When one exists (in the game, or a
+  reference they give), shape the recipe on its numbers before any round of single changes.
+- **A change that moves the numbers the right way can still be refused.** Two candidates had
+  the high band of the kept one and were refused: the low and middle bands and the `ring`
+  differed. Compare the whole shape, never one line of it.
+- **For a shot or a dry hit that repeats, start from `shotgun-low.json`** instead of the
+  catalogue `shotgun` or `gunshot`: copy it into `audio/sfx/` of the project and change it
+  from there. It is a band of noise from 250 to 1700 Hz that closes to 500 Hz, a `sine` that
+  falls from 190 to 70 Hz, and a quiet band of `pink` noise around 800 Hz, with a short `verb`.
+
 ## What the user says, what to change
 
 Change one thing per candidate, so that the answer says which change worked. The measured
-examples are changes to the catalogue `shotgun`.
+examples are changes to the catalogue `shotgun`: they show how far a value moves the shape,
+not sounds that were kept (see the listening above).
 
 | Remark | Change | The shape must show |
 |---|---|---|
@@ -89,8 +114,8 @@ examples are changes to the catalogue `shotgun`.
 | too hard, clicks, aggressive, buzzing | Longer `a` (0.005 to 0.02), less `drive`, `square` or `saw` to `triangle` or `sine`, lower `q`, add `lp`, remove `bits` and `rate`. | longer `attack`, or smaller high band |
 | too long, blurry when it repeats | Shorten the `d` of the longest layer, lower the wet mix of `verb` (`d` 0.4 to 0.2 and `verb` wet 0.22 to 0.1: `ring` 0.62 to 0.41 s). | shorter `ring` |
 | too dry, flat, stuck to the ear | Add `verb` with a small wet mix (0.1 to 0.25), or a quiet tail layer. | longer `ring` |
-| tiring when it repeats | Shorter and darker first (the two rows above), then `--variants` with `varyF` 1 to 2 and `varyG` 1 to 1.5, and `--category repeated`. | shorter `ring`, smaller high band |
-| too loud, too quiet | The category of the render, and the volume the game plays it at. Not the recipe. | nothing: the shape does not hold the level |
+| tiring when it repeats | Shorter and darker first (the rows "too long" and "too high"), then `--variants` with `varyF` 1 to 2 and `varyG` 1 to 1.5, and `--category repeated`. | shorter `ring`, smaller high band |
+| too loud, too quiet | The category of the render, and the volume the game plays it at. The recipe `gain` only for a `ui` or `impact` one-shot under 0.4 s, which the category does not level. | nothing: the shape does not hold the level |
 | a toy, fake, not the right sound | The source is wrong, not a value: say that synthesis may not give this sound, and offer another source (a recording with a clear licence) instead of another round of values. | |
 
 After two rounds on the same remark without a candidate the user keeps, say so plainly and
