@@ -8,8 +8,9 @@ with their licence recorded.
 
 Every loop below was written as code by Claude and rendered by this plugin's `music-soundfont`
 process. **The request was only a genre and a use**: "music for a cozy sailing game: a calm
-loop, an epic one to break the monotony, and an action one for tense moments". Nobody wrote,
-chose or corrected a melody, an instrument, a tempo or a mix: Claude picked them all.
+loop, an epic one to break the monotony, and an action one for tense moments". Nobody wrote or
+chose a melody, an instrument, a tempo or a mix: Claude picked them all. Eight loops were
+corrected later: seven melodies moved one octave down, one mix spread from left to right.
 **All 24 use one free General MIDI SoundFont**,
 MuseScore_General ([licences](examples/audio-licences.json)).
 
@@ -201,6 +202,9 @@ python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|rep
 python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> --source <pack, URL> --licence <licence>
 python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category ui|repeated|impact
 
+# Report faults of writing in a song before rendering it (docs/score-format.md)
+python3 scripts/lint_score.py <song.py>
+
 # Render a song to an OGG loop
 python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <loop.ogg>
 
@@ -238,8 +242,8 @@ python3 scripts/direction.py song <project> <song.py> --style <name> --mood <nam
 
 The plugin is under [Apache 2.0 with the Commons Clause](LICENSE): you may use, modify and share it, not sell it or a modified version, as a product or as a hosted or paid service. It is not open source.
 
-The licence of the audio you make depends on the process: plinkfx sounds are CC0, and music
-takes the licence of the SoundFont it was rendered with. Some SoundFonts restrict the use of
+The licence of the audio you make depends on the process: plinkfx sounds are CC0, sounds
+made from layers take the licences of your recordings, and music takes the licence of the SoundFont it was rendered with. Some SoundFonts restrict the use of
 the music made with them, so check before you ship. Every file and its source are listed in
 your project's `audio-licences.json` ([format](docs/licence-manifest.md)).
 

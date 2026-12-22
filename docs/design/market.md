@@ -70,13 +70,14 @@ audio process (ours, plinkfx, BYOK) side by side.
 
 ## Conclusions
 
-The product's own work is the music. SFX is a thin process that drives plinkfx. M1 is one
-SFX process through plinkfx and one measured soundfont loop.
+The product's own work is the music and, since M3, the sound effects mixed from recordings
+(`sfx-layers`, [decision](decisions.md) of 2026-12-21). Synthesised SFX stay a thin process that
+drives plinkfx. M1 was one SFX process through plinkfx and one measured soundfont loop.
 
 ## Decisions
 
 - SFX overlap with plinkfx: wrap plinkfx (sheet and licence manifest), and keep the effort
-  on music.
+  on music and, since M3, on sound effects that synthesis does not cover.
 - Ignore ready-made sound libraries.
 
 ## Platforms
