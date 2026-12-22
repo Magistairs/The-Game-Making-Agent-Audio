@@ -149,9 +149,9 @@ Open Claude Code in your game project and ask, in your own words:
    recipe of your project in `audio/sfx/` and changes it from what you hear.
 3. **"Make a short calm music loop for the village."** The `music-soundfont` skill first agrees
    the music style with you and records it in `audio/audio-direction.json` (defaults per style),
-   lets you choose each track's genre, SoundFont, instruments, tempo and melody (typed, or read
-   from a picture of a rough score and confirmed by you; each can be skipped), then writes the
-   song as a Python file and renders a measured OGG loop.
+   lets you choose each track's genre, SoundFont, instruments, tempo and melody (typed, hummed
+   into a recording, or read from a picture of a rough score, and confirmed by you; each can be
+   skipped), then writes the song as a Python file and renders a measured OGG loop.
 
 Then listen to both, and ask for changes: the song is code, so "slower", "add a flute" or
 "a darker variant for the night" are cheap edits.
@@ -206,7 +206,7 @@ python3 scripts/hum_notes.py <recording> --tempo <bpm> [--transpose <semitones>]
 # Report faults of writing in a song before rendering it (docs/score-format.md)
 python3 scripts/lint_score.py <song.py>
 
-# Render a song to an OGG loop
+# Render a song to an OGG loop (--preview: a melody alone, once through, not recorded)
 python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <loop.ogg>
 
 # Measure a file; fails on a technical defect (targets in scripts/measure_targets.json)
