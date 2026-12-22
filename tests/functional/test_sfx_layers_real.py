@@ -3,8 +3,6 @@
 import json
 import subprocess
 
-import pytest
-
 import licences
 import rebuild
 import sfx_layers
@@ -22,10 +20,7 @@ RECIPE = {
 
 
 def test_a_layered_sound_is_made_the_same_twice_and_rebuilt(tmp_path, capsys):
-    try:
-        ffmpeg = tools.require("ffmpeg")
-    except tools.MissingTool as error:
-        pytest.skip(str(error))
+    ffmpeg = tools.require("ffmpeg")
     project = tmp_path / "game"
     project.mkdir()
     # A "recording" brought by the user: two seconds of noise, the burst starts at 0.5 s.
