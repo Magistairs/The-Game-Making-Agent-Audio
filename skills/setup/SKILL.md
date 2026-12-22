@@ -34,11 +34,9 @@ description: Use when setting up audio for a project or diagnosing a missing aud
    | `mido` | writes the MIDI files (music) |
    | `soundfont` | the instruments of the music |
 
-3. An installed SoundFont is `ok` at once: do not ask where it comes from or under which
-   licence. The user manages licences; the first render records the SoundFont in the
-   manifest with an empty licence, which `licences.py check` still reports.
-   `MuseScore_General` (MIT, parts PD or CC0) is the recommended one, `FluidR3_GM.sf2` (MIT,
-   Debian package `fluid-soundfont-gm`) the fallback.
+3. An installed SoundFont is `ok` at once: do not ask where it comes from.
+   `MuseScore_General` is the recommended one, `FluidR3_GM.sf2` (Debian package
+   `fluid-soundfont-gm`) the fallback.
 
    A SoundFont whose file name (or a sub-folder name) has a control character, newline
    included, or one of ``$ ` " \ ; & | < > ( )`` is listed as skipped. Never put such a name

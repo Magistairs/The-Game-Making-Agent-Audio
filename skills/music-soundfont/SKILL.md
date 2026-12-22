@@ -1,6 +1,6 @@
 ---
 name: music-soundfont
-description: Use when composing a standalone music track or looping theme. Write the score in code, render with a SoundFont and FluidSynth, measure the OGG and record its licence.
+description: Use when composing a standalone music track or looping theme. Write the score in code, render with a SoundFont and FluidSynth, measure the OGG and record it in the project.
 ---
 
 # Music through a SoundFont
@@ -24,7 +24,7 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    all the remaining choices. The melody is optional: the user types notes (`C4 D4 E4`, with or
    without durations) or lets you compose it. Keep typed notes as the song's theme and state
    the rhythm you assumed when none was given. When a loop must crossfade with another, offer
-   no choice that changes its key, chords, tempo or length. Ask no licence question.
+   no choice that changes its key, chords, tempo or length.
 
    **Audio direction:** `audio/audio-direction.json` ([format](../../docs/audio-direction.md)).
 
@@ -97,8 +97,7 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    when they cannot crossfade, tell the user (changing them is a change of direction).
 3. **Choose a SoundFont** that fits the game (with a direction file: the style's), among the installed
    ones (`setup_check.py` lists them). An installed SoundFont is used at once: it needs no entry
-   in `audio-licences.json` and you never ask for its licence. The render adds the entry with an
-   empty licence unless the manifest has one; never invent a licence.
+   in `audio-licences.json`, and the render adds it.
    If the SoundFont's file name (or a sub-folder name), a style or mood name of the direction
    file, or a file or folder name in a song or output path, has a control character, newline
    included, or one of ``$ ` " \ ; & | < > ( )``, never put it in a shell command: stop and ask

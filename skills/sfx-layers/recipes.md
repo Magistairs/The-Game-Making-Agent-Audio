@@ -42,7 +42,7 @@ The same recipe and the same excerpts give the same files.
 
 ## Three recipes kept after listening
 
-One game, one owner, CC0 recordings of firearms and of one explosion. Each sound was heard as
+One game, one owner, recordings of firearms and of one explosion. Each sound was heard as
 the one chosen by ear for the game. Start from the closest, with the user's own recordings.
 
 | Sound | `duration`, `drive_db` | Recordings (`rate`, `lowpass`, `decay`, `delay`, `gain_db`) | `thump` (`from` → `to`, `decay`, `gain_db`) | `noise` (band, `rise`, `decay`, `delay`, `gain_db`) |
