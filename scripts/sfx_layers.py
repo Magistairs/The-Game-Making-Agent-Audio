@@ -208,12 +208,30 @@ def render(project, recipe, category, replace=False, suffixes=FORMATS["both"], d
     return 0
 
 
-def excerpt(project, recording, name, start, length, source, licence, attribution, replace):
+def read_credits(file):
+    """The source, licence and credit of a recording, as written in a JSON file.
+
+    Third parties write these texts: in a file, no shell ever expands them.
+    """
+    try:
+        content = json.loads(Path(file).read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ValueError(f"{file}: not valid JSON ({error})") from None
+    keys = ("source", "licence", "attribution")
+    if not (isinstance(content, dict) and set(content) <= set(keys)
+            and all(isinstance(value, str) for value in content.values())):
+        raise ValueError(f"{file}: not a JSON object of texts with the keys {', '.join(keys)} only")
+    source, licence, attribution = (content.get(key, "") for key in keys)
+    if not (source.strip() and licence.strip()):
+        raise ValueError(f"{file}: source and licence cannot be empty")
+    return source, licence, attribution
+
+
+def excerpt(project, recording, name, start, length, credits, replace):
     """Cut a part of a recording into the project, as mono 16-bit, and record its licence."""
     if not NAME.fullmatch(name):
         raise ValueError(f"{name}: name the excerpt with letters, digits, - and _ only")
-    if not (source.strip() and licence.strip()):
-        raise ValueError("--source and --licence cannot be empty")
+    source, licence, attribution = read_credits(credits)
     if not Path(recording).is_file():
         raise ValueError(f"{recording}: file missing")
     licences.load(project)  # a broken manifest must fail before a file is in the project
@@ -246,9 +264,10 @@ def main(argv=None):
     cutting.add_argument("name", help=f"name of the excerpt, written as {RECORDINGS_DIR}/<name>.wav")
     cutting.add_argument("--start", type=float, default=0.0, help="where the excerpt starts, in seconds")
     cutting.add_argument("--length", type=float, default=2.0, help="its length in seconds (default 2)")
-    cutting.add_argument("--source", required=True, help="where the recording comes from: pack, URL")
-    cutting.add_argument("--licence", required=True, help="its licence, for example CC0-1.0")
-    cutting.add_argument("--attribution", default="", help="the credit the licence asks for")
+    cutting.add_argument(
+        "--credits", required=True,
+        help='JSON file: {"source": "pack, URL", "licence": "CC0-1.0", "attribution": "credit asked for, if any"}',
+    )
     cutting.add_argument("--replace", action="store_true", help="overwrite an excerpt of that name")
     rendering = commands.add_parser("render", help="mix the layers of a recipe into the project")
     rendering.add_argument("project", help="folder of the game project")
@@ -267,7 +286,7 @@ def main(argv=None):
                 parser.error(f"--start is from 0, --length from 0.02 to {MAX_EXCERPT_S}")
             return excerpt(
                 args.project, args.recording, args.name, args.start, args.length,
-                args.source, args.licence, args.attribution, args.replace,
+                args.credits, args.replace,
             )
         return render(args.project, args.recipe, args.category, args.replace, FORMATS[args.format])
     except (tools.MissingTool, ValueError, OSError) as error:
