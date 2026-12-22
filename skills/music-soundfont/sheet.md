@@ -15,8 +15,8 @@ Free: local tools only, no API key.
 
 Loops of instrumental music that General MIDI instruments and a drum kit can play: chiptune
 and electronic (with a fitting SoundFont), orchestral, folk, pop, rock, jazz, ambient. The
-quality is that of the SoundFont. The melody is written for the project; it must not copy an
-existing one.
+quality is that of the SoundFont. The melody is written for the project, or is the user's own
+(typed, or hummed into a recording and confirmed); it must not copy an existing one.
 No voice, no effects beyond the SoundFont and FluidSynth's defaults. Layers and variants of a
 loop: see `music-adaptive`.
 
