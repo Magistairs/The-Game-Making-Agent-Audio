@@ -8,7 +8,9 @@ import runpy
 import sys
 from fractions import Fraction
 
-import mido
+import tools
+
+mido = tools.module("mido")
 
 REQUIRED_KEYS = ("tempo", "key", "instruments", "sections", "form")
 TICKS_PER_BEAT = 480
@@ -270,6 +272,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         _, midi = load_song(args.song, args.tempo_factor, args.transpose)
+    except tools.MissingTool as error:
+        print(error, file=sys.stderr)
+        return 2
     except ValueError as error:
         print(f"{args.song}: {' '.join(str(error).splitlines())}", file=sys.stderr)
         return 2
