@@ -24,8 +24,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    (among the installed ones), instruments, tempo in BPM, melody. Skip what the request already
    settles. For the first four, offer 2 or 3 fitting options (fewer when fewer SoundFonts are
    installed), one line each on what it suits, plus "choose for me"; one answer may hand over
-   all the remaining choices. The melody is optional: the user types notes (`C4 D4 E4`, with or
-   without durations), gives a recording of themselves humming it or a picture of a rough score
+   all the remaining choices. For the instruments, read [arrangement.md](arrangement.md) first:
+   it lists the presets of a SoundFont and offers samples of a bowed or wind lead. The melody
+   is optional: the user types notes (`C4 D4 E4`, with or without durations), gives a recording of themselves humming it or a picture of a rough score
    (both below), or lets you compose it. Keep typed notes as the song's theme and state the
    rhythm you assumed when none was given. When a loop must crossfade with another, offer no
    choice that changes its key, chords, tempo or length.
@@ -134,6 +135,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    given by the user describes a track, never copy its melody. End a loop so that it leads
    back to its start.
 
+   **Arrange it** with [arrangement.md](arrangement.md), read before you write the song (unattended
+   too): the role of each instrument, the figure of the bass, the sound and phrasing of the lead.
+
    **A piece** does not lead back to its start. Give it, as sections of the `form`:
    - an intro: few instruments, low velocity;
    - a build: sections that add instruments, density, register and velocity up to a climax, so
@@ -201,7 +205,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    `tgma-audio:music-adaptive` skill.
 
 5. **Balance** with a `MIX` dictionary in the song file, the gain of an instrument in dB (0
-   when absent): `MIX = {"drums": -3, "lead": 2}`.
+   when absent): `MIX = {"drums": -3, "lead": 2}`. Compare the lead with each other instrument as
+   in [arrangement.md](arrangement.md#lead).
    **Place** the instruments with a `PAN` dictionary, from -1 (left) to 1 (right), centre when
    absent: `PAN = {"guitar": -0.5, "lead": 0.4}`. Keep the bass, the kick (the drums) and the lead
    in the middle or close to it, and put parts that double each other apart, one on each side.
@@ -212,7 +217,11 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    - `dc offset`: one instrument usually causes it, often a synth bass: change its program;
    - `leading silence` or `trailing silence`: start and end the song with notes, not rests;
    - `loop seam` (never for a piece): make the last bar lead into the first.
-7. **Hand over** the file. You cannot hear it: never say it sounds good. Give it as a Markdown link
+7. **Reread the request first**, then the song file: check each instrument the user named and each
+   role they gave (who plays the melody, the bass, the accents) in every section of the `form`.
+   Fix what differs and render again, or name the difference in the hand-over.
+
+   **Hand over** the file. You cannot hear it: never say it sounds good. Give it as a Markdown link
    to its absolute path (`[theme.ogg](file:///abs/path/theme.ogg)`; a bare URL is often not
    clickable in a terminal). When a tool of the session can send files, send it too, as an M4A
    copy made in a temporary folder, since some phones cannot read OGG:
@@ -223,8 +232,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
    check), what to listen for (balance, placement, and the loop point, or the build and the ending
    of a piece), and the chosen instruments (General MIDI name and
-   program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
-   user or you), so that the user can ask for others. For a melody from a recording or a picture,
+   program, drum kit; which of them the user did not ask for, with their role) with their
+   style, the SoundFont, the tempo and who chose the melody (the user or you), so that the user can ask for others. For a melody from a recording or a picture,
    say that it came from the user's recording or picture and which notes were corrected (bar, what
    was read, what they gave), or that none was. Name the style and
    mood of the direction used, or say that the project has no audio direction.

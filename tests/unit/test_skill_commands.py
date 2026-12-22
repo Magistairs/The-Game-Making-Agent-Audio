@@ -41,3 +41,5 @@ def test_skill_commands_quote_every_path():
         text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
         assert list(commands(text)), skill
         assert unquoted_paths(text) == [], skill
+    guide = ROOT / "skills" / "music-soundfont" / "arrangement.md"
+    assert unquoted_paths(guide.read_text(encoding="utf-8")) == []

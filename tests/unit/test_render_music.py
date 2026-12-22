@@ -83,6 +83,32 @@ def test_the_skill_preview_is_written_outside_the_assets_and_not_recorded(
     assert encode[encode.index("-af") + 1] == "volume=4.50dB"
 
 
+def test_the_guide_compares_the_lead_with_one_file_per_instrument_outside_the_project(
+    monkeypatch, tmp_path, commands
+):
+    guide = Path(__file__).resolve().parents[2] / "skills/music-soundfont/arrangement.md"
+    text = guide.read_text(encoding="utf-8")
+    [code] = re.findall(r"```python\n(.*?)```", text, flags=re.S)
+    [line] = [l for l in text.splitlines() if "render_music.py" in l]
+    balance, outside = tmp_path / "balance.py", tmp_path / "temporary"
+    outside.mkdir()
+    song = (tmp_path / "song.py").as_posix()
+    balance.write_text(code.replace("<absolute path of the song file>", song), encoding="utf-8")
+    values = {
+        "<temporary folder>": str(outside),
+        "<absolute path of balance.py>": str(balance),
+        "<path of the SoundFont>": str(tmp_path / "font.sf2"),
+    }
+    monkeypatch.setattr(render_music.measure, "main", lambda argv: 0)
+    monkeypatch.setattr(render_music.measure, "defects", lambda *a: [])
+
+    assert render_music.main([values.get(a, a) for a in shlex.split(line)[2:]]) == 0
+
+    written = {file.name for file in outside.glob("*.ogg")}
+    assert written == {"balance.ogg", "balance-lead.ogg", "balance-bass.ogg"}
+    assert not (tmp_path / audio_files.MANIFEST).exists()
+
+
 @pytest.mark.parametrize("measured", [0, 1])
 def test_commands_and_outputs(monkeypatch, tmp_path, commands, measured):
     audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
