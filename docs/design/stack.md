@@ -70,8 +70,8 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
 - Every external tool is called through one helper that checks it is on the PATH and gives
   the install line on failure. Never download anything while rendering.
 - Generated audio (WAV, OGG) in tests goes to a temporary folder, never into the repository.
-- SoundFonts are never committed: they are installed by the human and listed in the
-  licence manifest, with their licence or an empty one when nobody stated it.
+- SoundFonts are never committed: they are installed by the human and listed in
+  `audio-licences.json`.
 - Every process script records each file it produces with `licences.add`, and the SoundFonts it
   used ([licence-manifest.md](../licence-manifest.md)).
 - A process fact or pitfall goes in its `skills/<process>/SKILL.md`, a script's flags and limits

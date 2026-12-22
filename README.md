@@ -7,8 +7,9 @@ effects and music loops, written into your project as ready-to-use OGG files and
 
 Every loop below was written as code by Claude and rendered by this plugin's `music-soundfont`
 process. **The request was only a genre and a use**: "music for a cozy sailing game: a calm
-loop, an epic one to break the monotony, and an action one for tense moments". Nobody wrote,
-chose or corrected a melody, an instrument, a tempo or a mix: Claude picked them all.
+loop, an epic one to break the monotony, and an action one for tense moments". Nobody wrote or
+chose a melody, an instrument, a tempo or a mix: Claude picked them all. Eight loops were
+corrected later: seven melodies moved one octave down, one mix spread from left to right.
 **All 24 use one free General MIDI SoundFont**,
 MuseScore_General (MIT, parts PD or CC0; [credits](examples/audio-files.json)).
 
@@ -197,6 +198,9 @@ python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|rep
 # --source-file, optional: a text file that says where the recording comes from
 python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> [--source-file <source.txt>]
 python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category ui|repeated|impact
+
+# Report faults of writing in a song before rendering it (docs/score-format.md)
+python3 scripts/lint_score.py <song.py>
 
 # Render a song to an OGG loop
 python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <loop.ogg>
