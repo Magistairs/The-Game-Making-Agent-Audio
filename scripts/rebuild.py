@@ -17,6 +17,7 @@ from pathlib import Path
 
 import licences
 import measure
+import sfx_layers
 import sfx_plinkfx
 import tools
 
@@ -46,6 +47,13 @@ def render_sound(root, entry, source, category, folder):
             sound = name = sfx_plinkfx.sound_name(source.removeprefix(sfx_plinkfx.CATALOGUE_PREFIX))
         except argparse.ArgumentTypeError as error:
             raise Skipped(str(error)) from None
+    elif source.endswith(sfx_layers.RECIPE_SUFFIX):
+        if path.stem != sfx_layers.recipe_name(source) or path.suffix not in sfx_plinkfx.FORMATS["both"]:
+            raise Skipped(f"the file name does not come from its source {source}")
+        code = sfx_layers.render(
+            root, source, category, replace=True, suffixes=(path.suffix,), destination=folder
+        )
+        return None if code else folder / sfx_plinkfx.OUTPUT_DIR / path.name
     elif source.endswith(".json"):
         sound, name = source, Path(source).stem  # make() refuses a recipe outside the project
     else:
