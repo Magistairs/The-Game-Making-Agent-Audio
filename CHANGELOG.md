@@ -5,6 +5,51 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.5.0] - 2026-12-22
+
+The plugin is still a work in progress: expect changes.
+
+### Music
+
+- **Added:** a song can place each instrument from left to right with `PAN`. It applies to the
+  loop, its layers, its variants and the tracks of a set. A song without `PAN` keeps every
+  instrument in the centre, as before.
+- **Added:** `measure.py --category music` reports how wide the stereo image is (`side under mid`).
+  It is information, never a failed check.
+- **Added:** `measure.py --category music` reports the quietest 3 s of a loop (`quietest passage`):
+  how far it is under the loop as a whole, and when. `music-soundfont` reads it before the
+  hand-over, and names to you a passage more than 3 LU under.
+- **Added:** the song lint reports a melody that stays high (`high register`) and drums that rest
+  for more than 2 bars (`silent drums`). `music-soundfont` and `music-adaptive` run the lint
+  before a render.
+- **Changed:** in an interactive session, `music-adaptive` renders one track of a set for you to
+  hear before it writes the others, and gives each track its own melody.
+- **Changed:** the example rock action loop is rendered again with its guitar and lead placed apart.
+- **Changed:** seven example loops (synthwave, darksynth sci-fi, lo-fi ambient) are rendered again
+  with their melody one octave down.
+
+### Sound effects
+
+- **Added:** the `sfx-layers` process, for gunshots, explosions and heavy impacts: it mixes
+  excerpts of recordings you bring, a synthesised low end and bands of noise from a recipe, and
+  records the licences of the recordings.
+- **Added:** the `repeated` category, for a sound that plays many times in a row. It is quieter
+  than `impact` and `ui`, and levels sounds shorter than 0.4 s too.
+- **Added:** `sfx-plinkfx` prints the shape of each render (attack, ring time, spectral centre,
+  bands), has a method to change a recipe from your remarks, and comes with a shotgun recipe.
+- **Added:** the listening page can play a track of the game's music under the compared sounds
+  (`--music`). The music is off when the page opens, and has its own volume.
+- **Changed:** `sfx-plinkfx` searches one category of the catalogue instead of listing all of it.
+- **Changed:** each sound is measured twice before its level and silence are corrected. If the two
+  measurements differ, nothing is written to your sounds, and the evidence is kept in
+  `.tgma/state/sfx-mismatch/` of the project.
+
+### Direction and review
+
+- **Added:** the `audio` skill, a guide to plan or review sound design, music and mixing. It makes
+  no audio file.
+- **Changed:** shorter skill descriptions, which say more clearly when to use each skill.
+
 ## [v0.4.0] - 2026-12-17
 
 The plugin is still a work in progress: expect changes.
@@ -121,6 +166,7 @@ A small update. The plugin is still a work in progress: expect changes.
 - **Changed:** Claude hands over audio files as clickable links to the OGG.
 - **Fixed:** the SoundFont download link for Windows.
 
+[v0.5.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.2.1...v0.3.0
 [v0.2.1]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/5f291eb...v0.2.1

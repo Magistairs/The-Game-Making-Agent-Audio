@@ -86,6 +86,14 @@ def build(tmp_path, *labels, current=False):
     return (tmp_path / "page.html").read_text(encoding="utf-8")
 
 
+def page_script(text):
+    """The script of the page: the text between its only pair of script tags."""
+    before, tag, rest = text.partition("<script>")
+    script, end, _ = rest.rpartition("</script>")
+    assert tag and end and "<script" not in script
+    return script
+
+
 def test_the_page_embeds_every_sound_and_loads_nothing(tmp_path):
     text = build(tmp_path, "A", "B", current=True)
 
@@ -109,7 +117,7 @@ def test_the_music_is_an_optional_track_that_is_off_when_the_page_opens(tmp_path
     assert "disabled" in music.group(1) and 'id="volume"' in text
     assert "://" not in text
 
-    script = re.search(r"<script>(.*)</script>", text, flags=re.S).group(1)
+    script = page_script(text)
     run = subprocess.run([tools.require("node"), "-"], input=BROWSER + MUSIC + script + MUSIC_SCENARIO,
                          capture_output=True, encoding="utf-8")
     assert run.returncode == 0, run.stderr
@@ -149,7 +157,7 @@ def test_a_missing_sound_is_named_and_nothing_is_written(tmp_path, capsys):
 
 
 def test_the_cadence_follows_the_audio_clock(tmp_path):
-    script = re.search(r"<script>(.*)</script>", build(tmp_path, "A"), flags=re.S).group(1)
+    script = page_script(build(tmp_path, "A"))
     code = BROWSER + script + SCENARIO
 
     run = subprocess.run([tools.require("node"), "-"], input=code, capture_output=True, encoding="utf-8")
