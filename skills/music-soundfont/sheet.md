@@ -17,7 +17,8 @@ Depends on the SoundFont. The manifest entry of the loop copies the licence and 
 the SoundFont's entry (empty when it has none: the licence is yours to fill in), and names the
 SoundFont. Check that licence before shipping: some
 SoundFonts restrict the use of the music rendered with them. The melody is written for the
-project; it must not copy an existing one.
+project, or is the user's own (typed, or read from their picture and confirmed); it must not
+copy an existing one.
 
 ## Styles covered
 
