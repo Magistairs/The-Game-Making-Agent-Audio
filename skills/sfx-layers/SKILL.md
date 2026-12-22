@@ -1,6 +1,6 @@
 ---
 name: sfx-layers
-description: Use when a sound effect needs the grain of a real recording (gunshot, explosion, heavy impact) and the user has recordings to build it from. Mixes a recipe of layers (excerpts of recordings, a synthesised thump, bands of noise) to WAV and OGG with ffmpeg, measures it and records it in the project. Downloads nothing. No API key.
+description: Use when a sound effect needs the grain of real recordings the user has (gunshot, explosion, heavy impact). Layer them to WAV and OGG, measure it and record it in the project. No download, no API key.
 ---
 
 # Sound effects from layers of recordings
