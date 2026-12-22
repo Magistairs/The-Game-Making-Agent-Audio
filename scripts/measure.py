@@ -31,6 +31,7 @@ LOUDNESS_TOLERANCE_LU = 2.0
 MIN_LOUDNESS_S = 0.4
 # Silence added after a shorter sound of a category with "pad_short", so that it has a loudness.
 PAD_S = 0.5
+SHORT_TERM_S = 3.0  # the window of the short-term loudness (BS.1770)
 # The steps between neighbouring samples this close to the seam say what is normal there.
 SEAM_WINDOW_S = 0.01
 # --describe is for sound effects (docs/describe.md).
@@ -81,6 +82,21 @@ def ebur128_value(summary, pattern):
 def max_momentary(log):
     """The loudest 400 ms window (BS.1770), from the frame lines ebur128 logs every 100 ms."""
     return max(float(value) for value in re.findall(r"Parsed_ebur128.*?\bM:\s*(\S+)", log))
+
+
+def quietest_passage(log, integrated):
+    """The quietest 3 s window: how far it is under `integrated` (LU), where it starts and ends.
+
+    ebur128 logs the short-term loudness every 100 ms; a window is whole from 3 s on, so a
+    shorter file has none. The windows do not wrap around the loop point.
+    """
+    frames = re.findall(r"Parsed_ebur128.*?\bt:\s*(\S+).*?\bS:\s*(\S+)", log)
+    windows = [(float(level), float(end)) for end, level in frames]
+    whole = [(level, end) for level, end in windows if end >= SHORT_TERM_S - 0.05 and level == level]
+    if integrated is None or not whole:
+        return None
+    level, end = min(whole)
+    return integrated - level, max(0.0, end - SHORT_TERM_S), end
 
 
 def loudness_metric(category, loop):
@@ -255,13 +271,12 @@ def measure(path, loop, targets, with_description=False, logs=None, category=Non
     limit = 32768 * 10 ** (targets["silence_threshold_dbfs"] / 20)
     text = as_text(samples)
     leading, trailing, inner = silences(text, channels, limit, round(MIN_SILENCE_S * rate))
+    integrated = ebur128_value(summary, r"\bI:") if duration >= MIN_LOUDNESS_S else None
     result = {
         "duration": duration,
         "sample peak": ebur128_value(summary, r"Sample peak:\s+Peak:"),
         "true peak": ebur128_value(summary, r"True peak:\s+Peak:"),
-        "integrated loudness": (
-            ebur128_value(summary, r"\bI:") if duration >= MIN_LOUDNESS_S else None
-        ),
+        "integrated loudness": integrated,
         "max momentary loudness": momentary,
         "leading silence": leading / rate,
         "trailing silence": trailing / rate,
@@ -269,6 +284,7 @@ def measure(path, loop, targets, with_description=False, logs=None, category=Non
         "dc offset": dc_offset(samples, channels),
         "longest inner silence": inner / rate,
         "side under mid": side_under_mid(samples, channels),
+        "quietest passage": quietest_passage(log, integrated),
     }
     clicks = False
     if loop:
@@ -442,6 +458,7 @@ def main(argv=None):
         if name != metric:
             del result[name]
     width = result.pop("side under mid", None)
+    quietest = result.pop("quietest passage", None)
     for name, value in result.items():
         if value is None:  # only the loudness can be missing
             print(f"{name}: n/a (shorter than {MIN_LOUDNESS_S} s)")
@@ -451,6 +468,12 @@ def main(argv=None):
             print(f"{name}: {value:.3f} {UNITS[name]}")
     if args.category == "music":  # information only: the width is never a defect
         print(f"side under mid: {'n/a (mono or silent)' if width is None else f'{width:.1f} dB'}")
+        if quietest:  # information only: a quiet passage may be a choice
+            depth, start, end = quietest
+            print(
+                f"quietest passage: {depth:.1f} LU under the whole, "
+                f"from {start:.1f} s to {end:.1f} s"
+            )
     failures = list(defects(result, clicks, targets["categories"][args.category], metric))
     for failure in failures:
         print(f"FAIL {failure}")

@@ -30,5 +30,7 @@ loop: see `music-adaptive`.
 ## Output check
 
 `scripts/measure.py --category music --loop`: true peak, clipped runs, DC offset, loudness,
-leading, trailing and inner silence, loop seam. If the loop fails, nothing is written. The check
+leading, trailing and inner silence, loop seam. If the loop fails, nothing is written. Two lines
+are information and never fail a file: the width (`side under mid`) and the `quietest passage`,
+how far the quietest 3 s of the loop are under its loudness as a whole, and when. The check
 does not judge how the music sounds.
