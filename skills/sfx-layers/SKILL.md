@@ -86,7 +86,8 @@ command first.
 
    `--start` is the interval between two plays at first, in seconds, `--fastest` the shortest
    one that the game reaches; leave `--current` out when the game has no sound yet. Write the
-   page to a temporary folder, never into the game's assets. A sound that repeats fast is
+   page to a temporary folder, never into the game's assets, and send it in the conversation
+   when a tool of the session can, otherwise give its absolute link. A sound that repeats fast is
    judged at its fastest cadence: tell the user to press "Speed up" before choosing. When two
    versions differ in level, say by how much (`max momentary loudness`), or the louder one
    wins for that reason alone.
