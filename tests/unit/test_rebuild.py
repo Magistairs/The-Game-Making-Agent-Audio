@@ -3,6 +3,7 @@ from pathlib import Path
 import audio_files
 import measure
 import rebuild
+import render_music
 import sfx_plinkfx
 
 VALUES = {"duration": 1.0, "true peak": -6.0, "max momentary loudness": -16.0}
@@ -55,8 +56,6 @@ def test_check_changes_nothing_and_a_run_replaces_the_changed_file(tmp_path, mon
 
 
 def test_a_song_is_rebuilt_with_its_soundfont(tmp_path, monkeypatch, capsys):
-    import render_music
-
     (tmp_path / "song.py").write_text("", encoding="utf-8")
     file = "assets/audio/loop.ogg"
     audio_files.add(tmp_path, "font.sf2", "soundfont", "")
