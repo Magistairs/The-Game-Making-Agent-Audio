@@ -58,7 +58,9 @@ Then listen and say what is wrong: the song is code, so every change is one more
 
 From a plinkfx recipe of its own, CC0:
 [sword-clash.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/sword-clash.ogg),
-two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)).
+two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)), and
+[shotgun-low.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/shotgun-low.ogg),
+a low, short shot made to repeat ([recipe](examples/sfx/shotgun-low.json)).
 
 > **Status: early (0.4.0).** Three processes work: synthesised sound effects, SoundFont music
 > and adaptive music.

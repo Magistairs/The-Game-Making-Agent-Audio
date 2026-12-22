@@ -75,10 +75,35 @@ listening had 0 to 2.4 % of their energy in the high band and a `centre` between
 2600 Hz; the owner called sounds of that kind "too high: glass, small bells". For a sound that
 repeats during play, start with candidates under 5 % in the high band.
 
+## What one listening showed
+
+One owner, one sound, in 2026: a shotgun shot that repeats, compared on a listening page with
+the sound the owner had chosen by ear for their game (a mix of recordings).
+
+| Candidate | Shape | Heard as |
+|---|---|---|
+| The catalogue `shotgun` | `centre` 1812 Hz, high band 18.6 %, `ring` 0.62 s | bad |
+| The same with a lower `lp` only | `centre` 477 Hz, high band 1.1 % | bad |
+| The same, darker and shorter | high band near 1 %, `ring` 0.41 s | bad |
+| A recipe shaped on the chosen sound (step 2 above): `${CLAUDE_PLUGIN_ROOT}/examples/sfx/shotgun-low.json` | `centre` 479 Hz, low band 65.5 %, middle band 33.8 %, high band 0.7 %, `ring` 0.29 s | the same as the chosen sound |
+
+What it changes in the method:
+
+- **A sound the user already chose is the best guide.** When one exists (in the game, or a
+  reference they give), shape the recipe on its numbers before any round of single changes.
+- **A change that moves the numbers the right way can still be refused.** Two candidates had
+  the high band of the kept one and were refused: the low and middle bands and the `ring`
+  differed. Compare the whole shape, never one line of it.
+- **For a shot or a dry hit that repeats, start from `shotgun-low.json`** instead of the
+  catalogue `shotgun` or `gunshot`: copy it into `audio/sfx/` of the project and change it
+  from there. It is a band of noise from 250 to 1700 Hz that closes to 500 Hz, a `sine` that
+  falls from 190 to 70 Hz, and a quiet band of `pink` noise around 800 Hz, with a short `verb`.
+
 ## What the user says, what to change
 
 Change one thing per candidate, so that the answer says which change worked. The measured
-examples are changes to the catalogue `shotgun`.
+examples are changes to the catalogue `shotgun`: they show how far a value moves the shape,
+not sounds that were kept (see the listening above).
 
 | Remark | Change | The shape must show |
 |---|---|---|

@@ -107,9 +107,10 @@ the shell expands the command first.
    per second (then `--fastest 0.33`) and a volume that falls as the cadence rises. The page
    plays at a constant volume.
 
-5. When no catalogue sound fits, make a recipe of the project. Start from the closest catalogue
-   sound, `<sound>`: print it (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and
-   Windows):
+5. When no catalogue sound fits, make a recipe of the project. For a shot or a dry hit that
+   repeats, start from `${CLAUDE_PLUGIN_ROOT}/examples/sfx/shotgun-low.json`, a recipe kept
+   after listening. Otherwise start from the closest catalogue sound, `<sound>`: print it
+   (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and Windows):
 
    ```sh
    node "${CLAUDE_PLUGIN_ROOT}/node_modules/plinkfx/dist/cli.js" show <sound>
@@ -127,8 +128,9 @@ the shell expands the command first.
 
    Before you change a value, read [recipes.md](recipes.md): what each field does, the job of
    each layer, and which change answers a remark such as "too high", "no weight" or "too dry".
-   Change one thing per candidate, and check on the printed shape that the change went the way
-   asked before the user listens.
+   When the user already chose a sound for this event, shape the recipe on its measures
+   first. Otherwise change one thing per candidate. Check on the printed shape that the
+   change went the way asked before the user listens.
 
    Ask the user to listen (step 4), change the recipe from what they say, and render again
    after each round. The recipe is the source of the sound: keep it committed.
