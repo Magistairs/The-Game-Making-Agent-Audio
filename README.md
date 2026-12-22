@@ -200,8 +200,9 @@ python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|rep
 python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> [--source-file <source.txt>]
 python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category ui|repeated|impact
 
-# Print the notes of a recording of one voice (limits: docs/hum-notes.md)
-python3 scripts/hum_notes.py <recording> --tempo <bpm> [--transpose <semitones>]
+# Print the notes of a recording of one voice; --correct adds a reading corrected to the key
+# (limits: docs/hum-notes.md)
+python3 scripts/hum_notes.py <recording> --tempo <bpm> [--transpose <semitones>] [--correct [--key <key>]]
 
 # Report faults of writing in a song before rendering it (docs/score-format.md)
 python3 scripts/lint_score.py <song.py>
