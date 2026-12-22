@@ -58,13 +58,10 @@ Pillars, each checked by a test:
 2. **Every output is measured.** Each produced sound passes the automatic measurement
    (duration, peak, loudness, silence, loop seam) before it is committed. A layer of an
    adaptive set is not checked for loudness (see [Second milestone](#second-milestone)).
-3. **Licence is traced.** Each audio file and soundfont has an entry in a manifest, with its
-   source and its licence, or an empty licence when nobody stated it. A missing SoundFont licence
-   never blocks a render and no skill asks for it; `licences.py check` reports it, and a test
-   checks that ([decision](decisions.md)). Recordings differ: `sfx-layers` asks for the source and
-   licence of each one and refuses a recording without a licence. Open choice for the human:
-   keep this exception, or let an empty licence through there too, as for SoundFonts
-   (placeholder: the exception stays, as built).
+3. **No licence handling** (decided on 2026-12-22, PR #333). The plugin neither refuses, asks
+   for, records nor reports a licence; `audio-licences.json` stays as a technical list of the
+   project's files, used by `rebuild.py` and `measure.py --all`. The code follows in #331 and
+   #332: until then, the descriptions of built features below still mention licences.
 
 Anti-pillars:
 
@@ -113,8 +110,8 @@ Planned processes (final scope):
 
 | Kind | Process | Run mode |
 |---|---|---|
-| SFX | Synthesis through plinkfx (an existing plugin, see [market.md](market.md)): this process adds the sheet, a gain and silence correction, and the licence manifest | unattended |
-| SFX | Layers of recordings (`sfx-layers`: excerpts the user brings, mixed with a synthesised low end and noise; M3) | human step (the user brings the recordings and states their licence), then unattended |
+| SFX | Synthesis through plinkfx (an existing plugin, see [market.md](market.md)): this process adds the sheet, a gain and silence correction, and the project's file list | unattended |
+| SFX | Layers of recordings (`sfx-layers`: excerpts the user brings, mixed with a synthesised low end and noise; M3) | human step (the user brings the recordings), then unattended |
 | SFX | Processing of recordings or free packs (trim, normalise, variations) | unattended once files exist |
 | SFX | BYOK generation | human step |
 | Music | Song as code → MIDI → one stem per instrument through soundfonts → scripted mix and export | unattended once tools and soundfonts are installed |
@@ -334,13 +331,11 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
 
 - **`sfx-layers`** (`skills/sfx-layers/`, `scripts/sfx_layers.py`): one-shot sound effects mixed
   from recordings the user brings, with ffmpeg only. `excerpt` cuts up to 4 s of a recording into
-  `audio/recordings/` (mono) and records its source, licence and credit, both source and licence
-  required. `render` mixes a recipe `<name>.layers.json` of three kinds of layers, `recording` (at
+  `audio/recordings/` (mono) and records its source. `render` mixes a recipe `<name>.layers.json` of three kinds of layers, `recording` (at
   least one), `thump` (a sine that slides down) and `noise` (a band of pink noise), with an optional
   soft saturation. The sound is then levelled, trimmed, measured and written like a `sfx-plinkfx`
   sound (two measurements before each correction, the `ui`, `repeated` or `impact` target, printed
-  shape, `--format`, `--replace`), and takes the licences and credits of its recordings. It makes no
-  loop and no variants. `rebuild.py` renders it again from its recipe. The skill's guide
+  shape, `--format`, `--replace`). It makes no loop and no variants. `rebuild.py` renders it again from its recipe. The skill's guide
   (`recipes.md`) holds the fields, three recipes kept after listening (shotgun, sniper, grenade)
   and which change answers a remark.
 - **One track of a set heard first** (`music-adaptive`): in an interactive session, the first track
@@ -389,7 +384,7 @@ tools are installed.
 
 ## Final scope
 
-- About 6 processes (the table above) and one shared measurement tool.
+- About 7 processes (the table above) and one shared measurement tool.
 - Outputs: WAV source renders and OGG (or the format the project asks for) game assets.
 - Later: a melody given as a hummed recording or a picture of a rough score, first tried as a
   prototype in M3 ([decision](decisions.md)).
@@ -407,7 +402,7 @@ The rendered files fit any engine.
 
 - In: the sheet format; the SFX process that drives plinkfx; the soundfont
   music process (FluidSynth and ffmpeg baseline) producing one loop; the shared
-  measurement tool; the licence manifest; the setup skill.
+  measurement tool; the project's file list; the setup skill.
 - Out: Reaper back-end, BYOK processes, adaptive music (M2, below), any synth of our own.
 - Proves all three pillars on two real processes, one SFX and one music.
 
@@ -454,8 +449,7 @@ Exit criteria:
    noise. Whether the tolerance should hold on real renders, and at what value, is not settled.
 3. The same test project renders a faster variant (tempo factor > 1) as its own loop, which
    passes `measure.py --category music --loop`.
-4. `licences.py check` passes on the test project, with one entry per layer and variant naming
-   its SoundFont.
+4. The test project's file list has one entry per layer and variant, naming its SoundFont.
 5. `music-adaptive` has a complete sheet: the sheet test passes, and Run mode says
    `unattended`.
 6. A failed measurement of any layer or variant leaves the project unchanged (unit test). An
@@ -472,7 +466,7 @@ those listening rounds taught into the processes.
 
 - **Layered sound effects, a prototype.** A process that builds a sound from layers written in a
   recipe: excerpts of recordings the user provides, plus a synthesised low end and noise, mixed
-  by ffmpeg, levelled, measured and recorded with the licence of each source. It is judged by ear
+  by ffmpeg, levelled, measured and recorded with each source. It is judged by ear
   on three weapon sounds of a real game (shotgun, sniper, grenade), made again by the plugin
   alone, before the process is adopted or dropped. Outcome (2026-12-22): adopted as `sfx-layers`
   after the owner heard the three sounds as the game's own.
@@ -493,8 +487,8 @@ plugin (the user provides the recordings), and runtime playback logic (anti-pill
 
 ## Test strategy
 
-- Unit tests (Python, pytest) for the measurement tool, the sheet check, the licence
-  manifest check, score → MIDI, the setup check and the process scripts (external tools
+- Unit tests (Python, pytest) for the measurement tool, the sheet check, the file list
+  check, score → MIDI, the setup check and the process scripts (external tools
   faked). Details: [tests.md](tests.md).
 - Functional test: in an empty sample project, each process produces its output, and the
   output is measured against thresholds.
@@ -504,10 +498,10 @@ plugin (the user provides the recordings), and runtime playback logic (anti-pill
 
 - A process writes a file into the project only after it passes the measurement; a failure
   leaves the project unchanged.
-- Every file a process writes gets its entry in the licence manifest, with the SoundFonts it
-  used. A missing SoundFont licence never blocks a render: it is recorded as empty, never invented,
-  and `licences.py check` and `credits` report it. A recording without a licence stops an
-  `sfx-layers` render (open choice, see pillar 3).
+- Every file a process writes gets its entry in `audio-licences.json`, with the SoundFonts it
+  used.
+- The plugin neither refuses, asks for, records nor reports a licence (pillar 3; the code follows
+  in #331 and #332).
 - No skill or script installs a tool or downloads anything: they say what is missing and
   give the install line.
 - The same score and options always give the same MIDI bytes; renders are deterministic (the
@@ -532,7 +526,7 @@ plugin (the user provides the recordings), and runtime playback logic (anti-pill
   3 times larger than the quality 5 of a plain loop.
 - **Recordings in the repository.** The excerpts `sfx-layers` mixes stay in the game's repository
   (about 96 kB per second each), so that a sound can be rendered again from its source.
-- **No licence gate for SoundFonts.** Users manage their licences themselves, so a game can ship music whose
-  SoundFont licence nobody stated, unless someone runs `licences.py check` or `credits`.
+- **No licence handling.** Users manage their licences themselves, for SoundFonts and recordings
+  alike, so a game can ship audio whose licence nobody checked.
 - **Measurement is not quality.** The measurements catch technical defects, not an ugly
   sound: every audio PR waits for a human listen.
