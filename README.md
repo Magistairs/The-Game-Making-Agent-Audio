@@ -199,7 +199,8 @@ python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|rep
 
 # Cut an excerpt of a recording into <project>/audio/recordings/, then mix a recipe of layers
 # (<name>.layers.json, path relative to <project>) into <project>/assets/audio/
-python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> --source <pack, URL> --licence <licence>
+# <credits.json> holds "source", "licence" and, if a credit is asked for, "attribution"
+python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> --credits <credits.json>
 python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category ui|repeated|impact
 
 # Render a song to an OGG loop
