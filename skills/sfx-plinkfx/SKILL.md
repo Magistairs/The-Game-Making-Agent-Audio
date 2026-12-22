@@ -67,8 +67,11 @@ the shell expands the command first.
 
 4. Ask the user to listen to the OGG file, as a Markdown link to its absolute path
    (`[name.ogg](file:///abs/path/name.ogg)`): a bare URL is often not clickable in a terminal,
-   and some desktops do not open WAV files. In an interactive session, offer to play it
-   (`ffplay -nodisp -autoexit "<file>"`). You cannot hear them: never say a sound is good.
+   and some desktops do not open WAV files. When a tool of the session can send files, send the
+   sound too, as an M4A copy made in a temporary folder, since some phones cannot read OGG:
+   `ffmpeg -nostdin -i "<file>" -c:a aac -b:a 192k "<copy>.m4a"`. Otherwise, in an interactive
+   session, offer to play it (`ffplay -nodisp -autoexit "<file>"`), and never play it unasked: the
+   user may be away from the machine. You cannot hear them: never say a sound is good.
 
    **To compare several sounds**, or a new sound with the current one of the game, build the
    listening page with this script, never a page of your own. It plays each sound alone; hearing
@@ -85,8 +88,8 @@ the shell expands the command first.
    - `--music "<file>"` adds one game music track that the user starts and stops on the page
      (looping, off when the page opens, with a volume control). Add it only when the user asks
      to hear the sounds over the game's mix; otherwise each sound is heard alone.
-   - Prefer the WAV files: some phones cannot read OGG. Write the page to a temporary folder,
-     never into the game's assets. It is one file with the sounds inside: send it in the
+   - Give it the WAV files, or M4A copies when there is only an OGG (`--current` and `--music`
+     too). Write the page to a temporary folder, never into the game's assets. It is one file with the sounds inside: send it in the
      conversation when a tool of the session can, otherwise give its absolute link.
 
    With a current sound, measure it and each candidate with the category of step 2, and report for
