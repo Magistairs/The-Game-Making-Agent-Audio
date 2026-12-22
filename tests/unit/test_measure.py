@@ -4,7 +4,7 @@ import wave
 
 import pytest
 
-import licences
+import audio_files
 import measure
 import tools
 
@@ -237,8 +237,8 @@ def test_all_names_outliers_and_what_is_not_measured(tmp_path, capsys, monkeypat
     monkeypatch.setattr(measure, "measure", fake_measure)
     for name in levels:
         (tmp_path / name).touch()
-        licences.add(tmp_path, name, "sfx", "test", category="impact", loop=name == "b.wav")
-    licences.add(tmp_path, "gm.sf2", "soundfont", "test")
+        audio_files.add(tmp_path, name, "sfx", "test", category="impact", loop=name == "b.wav")
+    audio_files.add(tmp_path, "gm.sf2", "soundfont", "test")
 
     assert measure.main(["--all", str(tmp_path)]) == 1
     lines = capsys.readouterr().out.splitlines()
@@ -247,11 +247,11 @@ def test_all_names_outliers_and_what_is_not_measured(tmp_path, capsys, monkeypat
     assert looped == [False, True, False]
 
     levels["c.wav"] = -17.9
-    licences.add(tmp_path, "old.wav", "sfx", "test")
+    audio_files.add(tmp_path, "old.wav", "sfx", "test")
     assert measure.main(["--all", str(tmp_path)]) == 0
     assert "old.wav: not measured: no category" in capsys.readouterr().out.splitlines()
 
-    licences.add(tmp_path, "gone.wav", "sfx", "test", category="impact")
+    audio_files.add(tmp_path, "gone.wav", "sfx", "test", category="impact")
     assert measure.main(["--all", str(tmp_path)]) == 1
     lines = capsys.readouterr().out.splitlines()
     assert "gone.wav: not measured: file missing" in lines

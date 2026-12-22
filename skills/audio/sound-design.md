@@ -36,7 +36,7 @@ produced.
   the previous one instead of being dropped by a voice limit.
 - Browsers keep audio off until the first user input: start or resume it on that input.
 - Every sound file follows the project's naming rules and has an entry in
-  `audio-licences.json`, which this plugin's scripts write.
+  `audio-files.json`, which this plugin's scripts write.
 
 ## How to verify
 

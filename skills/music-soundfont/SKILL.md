@@ -45,8 +45,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
       python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" --preview "<project folder>" "preview/melody.py" --soundfont "<name of the SoundFont>" -o "preview/melody.ogg"
       ```
 
-      The preview gets no entry in the project's manifest, so it stays in `preview/`: never put it
-      under `assets/audio/` or `audio/`, where `licences.py check` wants an entry per file. Link
+      The preview gets no entry in `audio-files.json`, so it stays in `preview/`: never put it
+      under `assets/audio/` or `audio/`, where `audio_files.py check` wants an entry per file. Link
       it as in step 7 and offer to play it (`ffplay -nodisp -autoexit "<file>"`).
    4. **Wait for the user to confirm or correct** the notes. After a correction, show the
       changed bars, render the preview again and ask again. Note each correction.
@@ -137,7 +137,7 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    when they cannot crossfade, tell the user (changing them is a change of direction).
 3. **Choose a SoundFont** that fits the game (with a direction file: the style's), among the installed
    ones (`setup_check.py` lists them). An installed SoundFont is used at once: it needs no entry
-   in `audio-licences.json`, and the render adds it.
+   in `audio-files.json`, and the render adds it.
    If the SoundFont's file name (or a sub-folder name), a style or mood name of the direction
    file, or a file or folder name in a song or output path, has a control character, newline
    included, or one of ``$ ` " \ ; & | < > ( )``, never put it in a shell command: stop and ask
