@@ -160,7 +160,7 @@ Then listen to both, and ask for changes: the song is code, so "slower", "add a 
 
 A song is a Python file that defines `SONG`: tempo, key, General MIDI instruments, sections
 of `(pitch, beats)` patterns, and the order of the sections. An optional `MIX` sets the gain
-of each instrument and `PAN` its place from left to right. `LAYERS` and `VARIANTS` ask for adaptive music.
+of each instrument, `PAN` its place from left to right and `REVERB` its space. `LAYERS` and `VARIANTS` ask for adaptive music.
 
 ```python
 SONG = {

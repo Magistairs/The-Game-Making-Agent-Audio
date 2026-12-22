@@ -106,6 +106,31 @@ loop), the variants and the tracks of a set. There is no position per drum of th
 PAN = {"guitar": -0.5, "lead": 0.4}
 ```
 
+### Reverb
+
+Next to `PAN`, the file may define `REVERB`: how much of each instrument goes into a stereo reverb
+(FluidSynth's own), and the room.
+
+```python
+REVERB = {"send": {"lead": 0.5, "strings": 0.7, "bass": 0.05}, "size": 0.7, "level": 0.9}
+```
+
+| Key | Value |
+|---|---|
+| `send` | required: `{instrument name: send}`, from 0 (dry) to 1. An instrument left out is dry. Above 0, the send that the SoundFont itself may give the instrument is added |
+| `size` | the size of the room, from 0 to 1: the larger, the longer the reverb. 0.7 when absent. At 1 it rings for more than 10 s |
+| `level` | the level of the reverb, from 0 to 1, for all the instruments. 0.9 when absent |
+
+An unknown instrument or key, a value outside 0 to 1 or a value that is not a number is refused.
+A song without `REVERB`, or with an empty one, keeps FluidSynth's default reverb and renders the
+same bytes as before. `REVERB` is written in the render, not in the MIDI file, and `--preview`
+ignores it, as it does `MIX` and `PAN`. It applies to the loop, the layers (which still sum to the
+loop), the variants, the tracks of a set (each has its own) and a [piece](#loop-or-piece).
+
+In a loop, what rings past the end is mixed back onto the start, over as many turns as it lasts,
+up to 30 s (3 s without `REVERB`). If an instrument still sounds then, the script says that the
+rest is cut.
+
 ## Loop or piece
 
 `scripts/render_music.py` renders a song as a seamless loop: the file lasts exactly as long as the
@@ -161,7 +186,7 @@ VARIANTS = {"fast": {"tempo_factor": 1.25}, "low": {"transpose": -3}}
 ```
 
 `scripts/render_music.py` writes one loop per variant named `<output name>-<variant>.ogg`, with
-the same `MIX`. Each is a loop of its own, at the `music` loudness target and measured like the
+the same `MIX`, `PAN` and `REVERB`. Each is a loop of its own, at the `music` loudness target and measured like the
 full loop; it has no layers. Variant names are made of `a-z`, `0-9`, `_` and `-`, and differ
 from the layer names.
 
@@ -209,7 +234,7 @@ SET = {
 | `switch_bars` | a switch point every that many bars, 1 when absent |
 
 Each track has the `tempo`, `metre` and (when the set declares it) `key` of the set, lasts a
-whole number of bars, and has no `LAYERS` or `VARIANTS`; its `MIX` applies. A set that breaks
+whole number of bars, and has no `LAYERS` or `VARIANTS`; its `MIX`, `PAN` and `REVERB` apply. A set that breaks
 one of these rules, or has an unknown key, is refused before anything is rendered.
 
 `scripts/render_music.py` takes the set file, and `-o` names the JSON manifest (a `.json`

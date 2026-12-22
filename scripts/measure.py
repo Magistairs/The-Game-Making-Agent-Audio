@@ -34,6 +34,9 @@ PAD_S = 0.5
 SHORT_TERM_S = 3.0  # the window of the short-term loudness (BS.1770)
 # The steps between neighbouring samples this close to the seam say what is normal there.
 SEAM_WINDOW_S = 0.01
+# A track whose side is further under its mid is close to mono: those an owner refused as lacking
+# stereo measured 13.1 to 18.1 dB, those they preferred 1.4 to 8.3 dB.
+NEAR_MONO_DB = 12
 # --describe is for sound effects (docs/describe.md).
 MAX_DESCRIBE_S = 10
 LEVEL_BLOCK_S = 0.01  # the level is the RMS of blocks this long
@@ -467,7 +470,10 @@ def main(argv=None):
         else:
             print(f"{name}: {value:.3f} {UNITS[name]}")
     if args.category == "music":  # information only: the width is never a defect
-        print(f"side under mid: {'n/a (mono or silent)' if width is None else f'{width:.1f} dB'}")
+        text = "n/a (mono or silent)" if width is None else f"{width:.1f} dB"
+        if width is not None and width > NEAR_MONO_DB:
+            text += f" (warning: close to mono, more than {NEAR_MONO_DB} dB under)"
+        print(f"side under mid: {text}")
         if quietest:  # information only: a quiet passage may be a choice
             depth, start, end = quietest
             print(
