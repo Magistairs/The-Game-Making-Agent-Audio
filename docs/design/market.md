@@ -28,7 +28,7 @@ Game developers who work with Claude Code, and the agents in their sessions. See
   [audiogen](https://skillsmp.com/skills/zeveck-audiogen-claude-skills-audiogen-skill-md)),
   built on the [ElevenLabs SFX API](https://elevenlabs.io/docs/overview/capabilities/sound-effects).
   Prompt-to-audio for SFX and music, with a paid key. Licence terms of generated audio:
-  unverified. *We take:* the BYOK case, as a human step with its licence recorded.
+  unverified. *We take:* the BYOK case, as a human step.
 - **Reaper MCP servers** ([xdarkzx-reaper-mcp](https://pypi.org/project/xdarkzx-reaper-mcp/),
   [bonfire-systems/reaper-mcp](https://awesome.ecosyste.ms/projects/github.com%2Fbonfire-systems%2Freaper-mcp)).
   They drive a running Reaper: tracks, MIDI, FX, render. *We take:* them as the building
@@ -41,15 +41,13 @@ Game developers who work with Claude Code, and the agents in their sessions. See
 
 - SFX synthesised from parameters, deterministic, with no files (plinkfx).
 - Automatic measurement against loudness targets per category (plinkfx).
-- CC0 as the default licence of produced sounds.
 - Reaper driven by scripts or MCP for a better mix.
 
 ## What we improve
 
 - No comparable tool makes music that is reproducible from source and cheap to vary.
-- None of them states, per process, its run mode, cost, licence, styles and checks in a
+- None of them states, per process, its run mode, cost, styles and checks in a
   form an agent can read and compare.
-- Licences are rarely traced file by file, soundfonts included.
 
 ## What we ignore
 
@@ -70,13 +68,14 @@ audio process (ours, plinkfx, BYOK) side by side.
 
 ## Conclusions
 
-The product's own work is the music. SFX is a thin process that drives plinkfx. M1 is one
-SFX process through plinkfx and one measured soundfont loop.
+The product's own work is the music and, since M3, the sound effects mixed from recordings
+(`sfx-layers`, [decision](decisions.md) of 2026-12-21). Synthesised SFX stay a thin process that
+drives plinkfx. M1 was one SFX process through plinkfx and one measured soundfont loop.
 
 ## Decisions
 
-- SFX overlap with plinkfx: wrap plinkfx (sheet and licence manifest), and keep the effort
-  on music.
+- SFX overlap with plinkfx: wrap plinkfx (sheet and file list), and keep the effort
+  on music and, since M3, on sound effects that synthesis does not cover.
 - Ignore ready-made sound libraries.
 
 ## Platforms
@@ -89,6 +88,5 @@ Free.
 
 ## Licence
 
-Code and docs are source-available under the [plugin licence](../../LICENSE), Apache 2.0 with the Commons Clause: use, modify and share, no selling. Soundfonts and example sounds keep their own licence,
-recorded in the licence manifest. In a user's project, a soundfont without a stated licence is
-used and recorded with an empty one ([decision](decisions.md)).
+Code and docs are source-available under the [plugin licence](../../LICENSE), Apache 2.0 with the Commons Clause: use, modify and share, no selling. Soundfonts and example sounds keep their own licence. In a
+user's project, the plugin does nothing about licences ([decision](decisions.md) of 2026-12-22).

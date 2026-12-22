@@ -46,7 +46,7 @@ command first.
 
    `--start` and `--length` are in seconds (here 12.30 and 1.5): start a few hundredths of a
    second before the sound, and keep its whole tail (4 s at most). It writes
-   `audio/recordings/<name>.wav` (mono, 48 kHz) and its entry in `audio-licences.json`.
+   `audio/recordings/<name>.wav` (mono, 48 kHz) and its entry in `audio-files.json`.
    `<name>` holds letters, digits, `-` and `_`. It refuses to overwrite an excerpt: add
    `--replace` only if the user wants to replace it.
 
@@ -65,7 +65,7 @@ command first.
    plays many times in a row (shots, hits) and must stay behind, `impact` (-16 LUFS) for a
    loud event that is rare, `ui` (-20 LUFS) for interface sounds. It mixes the layers, brings
    the sound to the target, cuts the silence, measures the WAV and the OGG, and writes them to
-   `assets/audio/` with their entries in `audio-licences.json`. When the game is a web game
+   `assets/audio/` with their entries in `audio-files.json`. When the game is a web game
    that loads OGG, pass `--format ogg`. It makes one-shots only: no loop, no `--variants`.
 
    It prints the shape of the sound: `attack`, `ring`, `centre` and the share of the energy in

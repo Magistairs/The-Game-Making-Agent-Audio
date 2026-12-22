@@ -97,7 +97,7 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    when they cannot crossfade, tell the user (changing them is a change of direction).
 3. **Choose a SoundFont** that fits the game (with a direction file: the style's), among the installed
    ones (`setup_check.py` lists them). An installed SoundFont is used at once: it needs no entry
-   in `audio-licences.json`, and the render adds it.
+   in `audio-files.json`, and the render adds it.
    If the SoundFont's file name (or a sub-folder name), a style or mood name of the direction
    file, or a file or folder name in a song or output path, has a control character, newline
    included, or one of ``$ ` " \ ; & | < > ( )``, never put it in a shell command: stop and ask
