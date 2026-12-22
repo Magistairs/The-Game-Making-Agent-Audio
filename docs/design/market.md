@@ -46,7 +46,7 @@ Game developers who work with Claude Code, and the agents in their sessions. See
 ## What we improve
 
 - No comparable tool makes music that is reproducible from source and cheap to vary.
-- None of them states, per process, its run mode, cost, licence, styles and checks in a
+- None of them states, per process, its run mode, cost, styles and checks in a
   form an agent can read and compare.
 
 ## What we ignore
@@ -89,5 +89,4 @@ Free.
 ## Licence
 
 Code and docs are source-available under the [plugin licence](../../LICENSE), Apache 2.0 with the Commons Clause: use, modify and share, no selling. Soundfonts and example sounds keep their own licence. In a
-user's project, the plugin does nothing about licences (decided on 2026-12-22, PR #333; the code
-follows in #331 and #332).
+user's project, the plugin does nothing about licences ([decision](decisions.md) of 2026-12-22).
