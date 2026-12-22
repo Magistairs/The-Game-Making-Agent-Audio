@@ -62,7 +62,7 @@ two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)), and
 [shotgun-low.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/shotgun-low.ogg),
 a low, short shot made to repeat ([recipe](examples/sfx/shotgun-low.json)).
 
-> **Status: early (0.4.0).** Four processes work: synthesised sound effects, sound effects from layers of
+> **Status: early (0.5.0).** Four processes work: synthesised sound effects, sound effects from layers of
 > recordings, SoundFont music and adaptive music.
 > Linux and Windows. Expect changes.
 
@@ -249,10 +249,10 @@ your project's `audio-licences.json` ([format](docs/licence-manifest.md)).
 - [Process sheet format](docs/process-sheet.md).
 - [Contributing](CONTRIBUTING.md): bugs, features, tests and pull requests.
 
----
-
-Made with [The Game Making Agent](https://github.com/Magistairs/The-Game-Making-Agent).
-
 ## Direction and review
 
 Use `/tgma-audio:audio` for planning or reviewing sound design, music, audio feedback or mixing. This guidance needs no asset generation.
+
+---
+
+Made with [The Game Making Agent](https://github.com/Magistairs/The-Game-Making-Agent).
