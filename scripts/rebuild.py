@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-import licences
+import audio_files
 import measure
 import sfx_layers
 import sfx_plinkfx
@@ -117,7 +117,7 @@ def render(root, entry, folder):
         lines = output.getvalue().splitlines()
         failures = [line for line in lines if line.startswith("FAIL")] or lines
         raise Failed(f"the render has a defect: {'; '.join(failures)}")
-    rendered = licences.load(folder)
+    rendered = audio_files.load(folder)
     if len(rendered) > 1:
         raise Skipped("adaptive music sets are not rebuilt")
     return file, rendered[0]
@@ -151,14 +151,12 @@ def rebuild(root, entry, check):
         if not check:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, target)
-            # As its script records it: a swapped SoundFont changes the licence too.
-            licences.add(
+            # As its script records it.
+            audio_files.add(
                 root,
                 entry["path"],
                 entry["kind"],
                 entry["source"],
-                rendered["licence"],
-                rendered["attribution"],
                 entry.get("soundfonts", ()),
                 entry["category"],
                 rendered.get("loop", False),
@@ -180,10 +178,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     root = Path(args.project).resolve()
-    if not (root / licences.MANIFEST).is_file():
-        print(f"{args.project}: no {licences.MANIFEST}", file=sys.stderr)
+    if not audio_files.manifest_file(root).is_file():
+        print(f"{args.project}: no {audio_files.MANIFEST}", file=sys.stderr)
         return 2
-    entries, broken = licences.readable_entries(root)
+    entries, broken = audio_files.readable_entries(root)
     if broken:
         print("\n".join(broken), file=sys.stderr)
         return 2

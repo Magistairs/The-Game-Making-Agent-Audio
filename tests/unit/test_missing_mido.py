@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import direction
-import licences
+import audio_files
 import lint_score
 import render_music
 import score
@@ -70,7 +70,7 @@ def project(monkeypatch, tmp_path):
     (tmp_path / "audio").mkdir()
     (tmp_path / "audio" / "audio-direction.json").write_text(DIRECTION, encoding="utf-8")
     (tmp_path / "font.sf2").touch()
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
     monkeypatch.chdir(tmp_path)
     for script in (score, render_music):
         monkeypatch.setattr(script, "mido", tools.MissingModule("mido"))

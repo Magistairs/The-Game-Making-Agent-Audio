@@ -1,7 +1,7 @@
 """Example song: rock, calm: picked acoustic guitar, clean lead, brushed groove, E minor.
 
 The theme of the rock action loop, slowed down over its chorus chords (C, G, D, E minor).
-Rendered to calm.ogg through MuseScore_General (see audio-licences.json)."""
+Rendered to calm.ogg through MuseScore_General (see audio-files.json)."""
 
 C = ("C3", "G3", "C4", "E4")
 G = ("G2", "D3", "G3", "B3")
