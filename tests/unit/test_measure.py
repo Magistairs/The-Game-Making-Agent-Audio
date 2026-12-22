@@ -162,12 +162,33 @@ def test_short_burst_is_levelled_on_its_loudest_moment(tmp_path, capsys, categor
     assert [line.split(":")[0] for line in lines if "FAIL loudness" in line] == ["FAIL " + f for f in failures]
 
 
+def loudness_line(capsys, path, category, *options):
+    code = measure.main([path, "--category", category, *options])
+    lines = capsys.readouterr().out.splitlines()
+    return code, next(line for line in lines if "loudness:" in line)
+
+
+def test_short_sound_has_a_loudness_only_in_a_category_that_pads_it(tmp_path, capsys):
+    # 0.2 s at -21 LUFS fills half of the 400 ms window: 3 LU less, -24 LUFS, the repeated target.
+    short = write_wav(tmp_path / "short.wav", sine(0.126, 0.2))
+    long = write_wav(tmp_path / "long.wav", sine(0.126, 0.6))
+
+    assert loudness_line(capsys, short, "impact") == (0, "max momentary loudness: n/a (shorter than 0.4 s)")
+    code, line = loudness_line(capsys, short, "repeated")
+    assert code == 0
+    assert float(line.split()[-2]) == pytest.approx(-24, abs=0.5)
+    # The silence is added for the measurement only, and never to a sound long enough or to a loop.
+    assert measure.measure(short, False, measure.load_targets(), category="repeated")[0]["duration"] == 0.2
+    assert float(loudness_line(capsys, long, "repeated")[1].split()[-2]) == pytest.approx(-21, abs=0.5)
+    assert loudness_line(capsys, short, "repeated", "--loop")[1] == "integrated loudness: n/a (shorter than 0.4 s)"
+
+
 def test_all_names_outliers_and_what_is_not_measured(tmp_path, capsys, monkeypatch):
     # Each level passes the impact target of -16, but c is 3.8 LU from the median of the three.
     levels = {"a.wav": -17.9, "b.wav": -17.9, "c.wav": -14.1}
     looped = []
 
-    def fake_measure(path, loop, targets):
+    def fake_measure(path, loop, targets, category):
         looped.append(loop)
         loudness = levels[path.name]
         result = {"duration": 1.0, "true peak": -6.0, "leading silence": 0.0, "trailing silence": 0.0}

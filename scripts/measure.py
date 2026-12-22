@@ -29,6 +29,8 @@ MAX_TRUE_PEAK_DBTP = -1.0
 LOUDNESS_TOLERANCE_LU = 2.0
 # ebur128 measures blocks of 400 ms: a shorter file has no loudness.
 MIN_LOUDNESS_S = 0.4
+# Silence added after a shorter sound of a category with "pad_short", so that it has a loudness.
+PAD_S = 0.5
 # The steps between neighbouring samples this close to the seam say what is normal there.
 SEAM_WINDOW_S = 0.01
 # --describe is for sound effects (docs/describe.md).
@@ -53,13 +55,19 @@ def load_targets():
     return json.loads(TARGETS_FILE.read_text(encoding="utf-8"))
 
 
-def run_ffmpeg(path, decoded):
-    """Run ebur128 on the file and decode it to 16-bit WAV; return the ffmpeg log."""
+def run_ffmpeg(path, decoded=None, pad_s=0):
+    """Run ebur128 on the file, followed by pad_s of silence; return the ffmpeg log.
+
+    With `decoded`, the file is also decoded there as 16-bit WAV, without the added silence.
+    """
     source = "file:" + str(path)  # never read as an option or another protocol
     analysis = "ebur128=peak=sample+true:framelog=info"  # the momentary loudness is in the frame lines
+    if pad_s:
+        analysis = f"apad=pad_dur={pad_s},{analysis}"
     command = [tools.require("ffmpeg"), "-nostdin", "-hide_banner", "-nostats", "-i", source]
     command += ["-map", "0:a:0", "-af", analysis, "-f", "null", "-"]
-    command += ["-map", "0:a:0", "-c:a", "pcm_s16le", str(decoded)]
+    if decoded:
+        command += ["-map", "0:a:0", "-c:a", "pcm_s16le", str(decoded)]
     result = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise ValueError(f"ffmpeg cannot read {path}:\n{result.stderr.strip()}")
@@ -217,8 +225,12 @@ def describe(samples, channels, rate, leading, threshold_dbfs):
     return lines + [f"{name}: {100 * sum(band) / total:.1f} %" for name, band in bands.items()]
 
 
-def measure(path, loop, targets, with_description=False, logs=None):
-    """With a list as `logs`, the raw ffmpeg log of this measurement is appended to it."""
+def measure(path, loop, targets, with_description=False, logs=None, category=None):
+    """With a list as `logs`, the raw ffmpeg log of this measurement is appended to it.
+
+    A one-shot sound shorter than the 400 ms window has no loudness, except in a `category`
+    with "pad_short": there it is the loudness of the window that holds the whole sound.
+    """
     with tempfile.TemporaryDirectory() as folder:
         decoded = Path(folder) / "decoded.wav"
         log = run_ffmpeg(path, decoded)
@@ -231,8 +243,16 @@ def measure(path, loop, targets, with_description=False, logs=None):
         raise ValueError(f"{path} holds no audio")
 
     summary = log.rsplit("Summary:", 1)[1]
-    limit = 32768 * 10 ** (targets["silence_threshold_dbfs"] / 20)
     duration = len(samples) / channels / rate
+    momentary = None
+    if duration >= MIN_LOUDNESS_S:
+        momentary = max_momentary(log)
+    elif not loop and targets["categories"].get(category, {}).get("pad_short"):
+        padded = run_ffmpeg(path, pad_s=PAD_S)
+        if logs is not None:
+            logs.append(padded)
+        momentary = max_momentary(padded)
+    limit = 32768 * 10 ** (targets["silence_threshold_dbfs"] / 20)
     text = as_text(samples)
     leading, trailing, inner = silences(text, channels, limit, round(MIN_SILENCE_S * rate))
     result = {
@@ -242,7 +262,7 @@ def measure(path, loop, targets, with_description=False, logs=None):
         "integrated loudness": (
             ebur128_value(summary, r"\bI:") if duration >= MIN_LOUDNESS_S else None
         ),
-        "max momentary loudness": max_momentary(log) if duration >= MIN_LOUDNESS_S else None,
+        "max momentary loudness": momentary,
         "leading silence": leading / rate,
         "trailing silence": trailing / rate,
         "clipped runs": clipped_runs(samples, channels, text),
@@ -354,7 +374,7 @@ def measure_all(project, targets):
             # os.path.isfile: False, never an error, on a name the system refuses.
             if not os.path.isfile(root / path):
                 raise ValueError("file missing")
-            result, clicks = measure(root / path, loop, targets)
+            result, clicks = measure(root / path, loop, targets, category=category)
         except ValueError as error:
             skipped.append(f"{path}: not measured: {' '.join(str(error).split())}")
             failed = True
@@ -412,7 +432,7 @@ def main(argv=None):
         parser.error("the file and --category are required")
 
     try:
-        result, clicks = measure(args.file, args.loop, targets, args.describe)
+        result, clicks = measure(args.file, args.loop, targets, args.describe, category=args.category)
     except (tools.MissingTool, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
