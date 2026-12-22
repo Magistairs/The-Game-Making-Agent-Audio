@@ -96,19 +96,34 @@ def high_register(instrument, notes, spans):
 
 
 def silent_drums(instrument, notes, spans, length):
-    """length is that of a bar, in ticks; the song ends with its last section."""
+    """length is that of a bar, in ticks; the song ends with its last section, then loops."""
     played = {bar for start, end, *_ in notes for bar in range(start // length, (end - 1) // length + 1)}
     bars = -(-spans[-1][1] // length)
-    first = 0
+    rests, first = [], 0
     for silent, group in itertools.groupby(bar not in played for bar in range(bars)):
         count = len(list(group))
-        if silent and count > MAX_SILENT_DRUM_BARS:
+        if silent:
+            rests.append((first, count))
+        first += count
+    # The song loops: a rest at its end goes on into the rest at its start.
+    across = None
+    if len(rests) > 1 and rests[0][0] == 0 and sum(rests[-1]) == bars:
+        across = (rests.pop(), rests.pop(0))
+    for first, count in rests:
+        if count > MAX_SILENT_DRUM_BARS:
             time = (first * length, (first + count) * length)
             yield (
                 f"silent drums: `{instrument}` plays nothing for {count} bars in a row, "
                 f"bars {first + 1} to {first + count} {where(spans, [time])}"
             )
-        first += count
+    if across and across[0][1] + across[1][1] > MAX_SILENT_DRUM_BARS:
+        (last, ending), (_, opening) = across
+        times = [(last * length, bars * length), (0, opening * length)]
+        yield (
+            f"silent drums: `{instrument}` plays nothing for {ending + opening} bars in a row "
+            f"across the loop point, bars {last + 1} to {bars} then 1 to {opening} "
+            f"{where(spans, times)}"
+        )
 
 
 def flat_velocity(melodic, spans):

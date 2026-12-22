@@ -244,7 +244,8 @@ loaded. It reports: note time outside the major or natural minor scale of `key`,
 velocity, chords in the low register (a root and its fifth alone are not reported), an
 instrument that plays nothing, one bar repeated many times in a row (the bar of `metre`), an
 instrument with more than a quarter of its note time at or above G5 (`high register`), and a
-drum kit that rests for more than 2 bars in a row (`silent drums`).
+drum kit that rests for more than 2 bars in a row (`silent drums`; the song loops, so a rest
+at its end and a rest at its start count as one).
 Flat velocity is one finding for the whole song: it is reported only when every instrument
 with many notes keeps one single velocity (two such instruments may differ from each other).
 The drum kit is left out of it and has no pitch: only its repeats are checked, and whether it

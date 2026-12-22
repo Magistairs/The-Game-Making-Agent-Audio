@@ -85,8 +85,10 @@ takes about 0.4 MB per second in Web Audio: on a phone, load only what plays and
    **One track first.** In an interactive session, write, lint and render the first track alone
    (`tgma-audio:music-soundfont`) and have the user listen to it before you write the others:
    a remark on the first (too high, a hole, the wrong instruments) applies to all of them, and
-   a set written whole is rewritten whole. Unattended, write the set, and say in the report
-   that nobody heard a track before the others were written.
+   a set written whole is rewritten whole. Give this trial render the file name the set will
+   write for that track (`-o "assets/audio/<set>-<track>.ogg"`): the render of the set then
+   replaces it, and no extra file or manifest entry is left. Unattended, write the set, and
+   say in the report that nobody heard a track before the others were written.
 
    **Tracks that differ.** Tracks that share their chords, instruments and rhythm are heard as
    one track: give each its own melody, and change at least the instruments or the rhythm.
