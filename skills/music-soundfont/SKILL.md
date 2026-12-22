@@ -22,10 +22,10 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    settles. For the first four, offer 2 or 3 fitting options (fewer when fewer SoundFonts are
    installed), one line each on what it suits, plus "choose for me"; one answer may hand over
    all the remaining choices. The melody is optional: the user types notes (`C4 D4 E4`, with or
-   without durations), gives a recording of themselves humming it (below), or lets you compose
-   it. Keep typed notes as the song's theme and state the rhythm you assumed when none was
-   given. When a loop must crossfade with another, offer no choice that changes its key,
-   chords, tempo or length.
+   without durations), gives a recording of themselves humming it or a picture of a rough score
+   (both below), or lets you compose it. Keep typed notes as the song's theme and state the
+   rhythm you assumed when none was given. When a loop must crossfade with another, offer no
+   choice that changes its key, chords, tempo or length.
 
    **A melody from a recording.** A recording of the user humming (or singing) their own tune is
    another way to give the melody: one voice, 60 s at most. The recording is the user's voice:
@@ -46,20 +46,33 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    it read the tune right. On exit code 2 it gives no notes: tell the user its message and offer
    that they hum again or type the notes. Then **confirm the melody** as below.
 
+   **A melody from a picture.** A picture of a rough score of the user's own tune is another way
+   to give the melody: one melody line on a staff with a clef, or written note names. Chords,
+   several voices and full scores are not read. Open the image file with the Read tool. **Mark
+   each note or rhythm you are unsure of** with `?` and say why, and mark what you assumed
+   because the picture does not show it (octave, duration, key, metre). Never settle a doubt in
+   silence. Then **confirm the melody** as below.
+
+   **No readable melody** (not a score or note names, too blurred, only chords or several
+   voices): say so plainly and offer that the user types the notes. Never invent a melody and
+   attribute it to the user; compose one only if they ask, and call it yours.
+
    **Confirm the melody** read from the user's input before any song is written:
 
    1. **Show the notes as text,** bar by bar (state the metre you assumed): each note name with
-      its octave, and each rest, with its duration in beats.
+      its octave (and the sharps or flats of the key signature), and each rest, with its duration
+      in beats.
    2. **Play the melody alone:** write it, one instrument and nothing else, as a song file in
       `preview/melody.py` ([score format](../../docs/score-format.md)) at the tempo of the input,
-      and render it (`python` instead of `python3` on Windows):
+      and, after the caution of step 3 on names, render it (`python` instead of `python3` on
+      Windows):
 
       ```sh
       python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" --preview "<project folder>" "preview/melody.py" --soundfont "<name of the SoundFont>" -o "preview/melody.ogg"
       ```
 
-      The preview gets no entry in the licence manifest, so it stays in `preview/`: never put it
-      under `assets/audio/` or `audio/`, where `licences.py check` wants an entry per file. Link
+      The preview gets no entry in `audio-files.json`, so it stays in `preview/`: never put it
+      under `assets/audio/` or `audio/`, where `audio_files.py check` wants an entry per file. Link
       it as in step 7 and offer to play it (`ffplay -nodisp -autoexit "<file>"`).
    3. **Wait for the user to confirm or correct** the notes, and offer a transposition: an
       octave up or down when the voice sits below or above the part, or a few semitones to reach
@@ -76,8 +89,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
       loop, tell the user and let them choose.
 
    **Unattended run:** unconfirmed notes are never used as the user's melody. Compose the theme
-   as when no melody is given, say it is yours, and name the recording in your report as a human
-   step: detect, preview and confirm its notes in an interactive session.
+   as when no melody is given, say it is yours, and name the recording or picture in your report
+   as a human step: read, preview and confirm its notes in an interactive session.
 
    **Audio direction:** `audio/audio-direction.json` ([format](../../docs/audio-direction.md)).
 
@@ -133,8 +146,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    `silent drums` (a rest of more than 2 bars is heard as a hole in gameplay music) are the two
    a listener notices first: fix them unless the brief asks for that sound. A
    finding never blocks a render; name each finding you kept, and why, in the hand-over.
-   A finding on the user's own melody (typed or from a recording), `high register` included, is
-   named to them and never fixed without asking.
+   A finding on the user's own melody (typed, or from a recording or a picture), `high
+   register` included, is named to them and never fixed without asking.
 
    With a direction file, check the song before rendering, after the cautions of steps 3 (names)
    and 4 (Python code, `python` on Windows). Fix a `FAIL` in the song, or ask the user before
@@ -152,7 +165,7 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    when they cannot crossfade, tell the user (changing them is a change of direction).
 3. **Choose a SoundFont** that fits the game (with a direction file: the style's), among the installed
    ones (`setup_check.py` lists them). An installed SoundFont is used at once: it needs no entry
-   in `audio-licences.json`, and the render adds it.
+   in `audio-files.json`, and the render adds it.
    If the SoundFont's file name (or a sub-folder name), a style or mood name of the direction
    file, or a file or folder name in a song or output path, has a control character, newline
    included, or one of ``$ ` " \ ; & | < > ( )``, never put it in a shell command: stop and ask
@@ -192,9 +205,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
    check), what to listen for (loop point, balance, placement), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
-   user or you), so that the user can ask for others. For a melody from a recording, say that it
-   came from the user's recording and which notes were corrected (bar, what was detected, what
-   they gave), or that none was. Name the style and
+   user or you), so that the user can ask for others. For a melody from a recording or a picture,
+   say that it came from the user's recording or picture and which notes were corrected (bar, what
+   was read, what they gave), or that none was. Name the style and
    mood of the direction used, or say that the project has no audio direction.
    Read the `quietest passage` line of the measurements: how far the quietest 3 s of the loop
    are under its loudness as a whole, and when. A passage more than 3 LU under was heard as a

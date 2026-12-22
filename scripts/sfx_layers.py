@@ -16,7 +16,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-import licences
+import audio_files
 import measure
 import sfx_plinkfx
 import tools
@@ -178,7 +178,7 @@ def excerpt(project, recording, name, start, length, source_file, replace):
     source = Path(source_file).read_text(encoding="utf-8").strip() if source_file else ""
     if not Path(recording).is_file():
         raise ValueError(f"{recording}: file missing")
-    licences.load(project)  # a broken manifest must fail before a file is in the project
+    audio_files.load(project)  # a broken manifest must fail before a file is in the project
     target = Path(project) / RECORDINGS_DIR / (name + ".wav")
     if target.exists() and not replace:
         raise ValueError(f"{target} already exists: choose another name, or add --replace")
@@ -194,7 +194,7 @@ def excerpt(project, recording, name, start, length, source_file, replace):
             raise ValueError(f"{recording}: silent from {start} s for {length} s")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(cut, target)
-    licences.add(project, target.absolute(), "recording", source)
+    audio_files.add(project, target.absolute(), "recording", source)
     print(f"added {target} ({result['duration']:.3f} s, true peak {result['true peak']:.1f} dBTP)")
     return 0
 

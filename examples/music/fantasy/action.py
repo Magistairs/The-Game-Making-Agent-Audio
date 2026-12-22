@@ -3,7 +3,7 @@
 The calm loop's chords and flute theme, played as a battle: galloping strings, a cello
 ostinato and timpani drive the theme on horns, then its second half on trumpet over choir
 and held horns. Same key as the calm and epic loops, so a game can crossfade between them.
-Rendered to action.ogg through MuseScore_General (see audio-licences.json)."""
+Rendered to action.ogg through MuseScore_General (see audio-files.json)."""
 
 DM = ("D4", "F4", "A4")
 BB = ("Bb3", "D4", "F4")

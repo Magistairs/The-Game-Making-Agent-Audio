@@ -15,7 +15,7 @@ import json
 import os
 from pathlib import Path
 
-import licences
+import audio_files
 import tools
 
 # Searched besides the audio folders of the project. Windows has no standard folder: ~/soundfonts.
@@ -48,7 +48,7 @@ def has_tool(name):
 
 
 def soundfont_folders(project):
-    return [project / name for name in licences.AUDIO_DIRS] + SOUNDFONT_DIRS
+    return [project / name for name in audio_files.AUDIO_DIRS] + SOUNDFONT_DIRS
 
 
 def installed_soundfonts(project, wanted=None):
@@ -59,7 +59,7 @@ def installed_soundfonts(project, wanted=None):
     found = {}  # real file: the path listed for it
     for folder in soundfont_folders(project):
         for path in sorted(folder.rglob("*")):
-            if path.suffix.lower() not in licences.SOUNDFONT_SUFFIXES or not path.is_file():
+            if path.suffix.lower() not in audio_files.SOUNDFONT_SUFFIXES or not path.is_file():
                 continue
             if wanted is not None and wanted not in (path.name, path.stem):
                 continue
@@ -101,9 +101,9 @@ def main(argv=None):
     # A broken manifest must not hide the state of the tools.
     readable = True
     try:
-        licences.load(project)
+        audio_files.load(project)
     except ValueError as error:
-        print(f"{project / licences.MANIFEST}: cannot be read ({error}), fix it first")
+        print(f"{audio_files.manifest_file(project)}: cannot be read ({error}), fix it first")
         readable = False
     present = {name: has_tool(name) for name in ("fluidsynth", "ffmpeg", "node", "plinkfx")}
     present["mido"] = importlib.util.find_spec("mido") is not None

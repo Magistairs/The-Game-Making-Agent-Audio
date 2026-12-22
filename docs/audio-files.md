@@ -1,7 +1,11 @@
-# Audio manifest
+# Audio files
 
-A project that uses the plugin keeps `audio-licences.json` at its root: the source of every
-audio file and SoundFont, and how to measure and rebuild each file.
+A project that uses the plugin keeps `audio-files.json`, its manifest, at its root: the source
+of every audio file and SoundFont, and how to measure and rebuild each file.
+
+A project that only has the former `audio-licences.json` is read from it, and the first write
+renames it, keeping every entry and field. With both files, `audio-files.json` is used, the old
+one is left alone and one line says so.
 
 ```json
 {
@@ -41,9 +45,9 @@ The process scripts write `category` and `loop`. A layer of a layered song has `
 ## Commands
 
 ```sh
-python3 scripts/licences.py add <project> <file> --kind music --source <text> \
+python3 scripts/audio_files.py add <project> <file> --kind music --source <text> \
     [--soundfont <file>]... [--category <name>] [--loop]
-python3 scripts/licences.py check <project>
+python3 scripts/audio_files.py check <project>
 python3 scripts/measure.py --all <project>
 ```
 

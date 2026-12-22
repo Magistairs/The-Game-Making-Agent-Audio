@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-import licences
+import audio_files
 import score
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-ENTRIES = json.loads((EXAMPLES / "audio-licences.json").read_text(encoding="utf-8"))["files"]
+ENTRIES = json.loads((EXAMPLES / "audio-files.json").read_text(encoding="utf-8"))["files"]
 
 @pytest.mark.parametrize(
     "path",
@@ -39,8 +39,8 @@ def test_every_example_ogg_has_a_licence():
 
 @pytest.mark.parametrize("entry", ENTRIES, ids=lambda entry: entry["path"])
 def test_example_licence_entry_points_to_existing_files(entry):
-    # An installed SoundFont is listed by file name only and never committed (docs/licence-manifest.md).
+    # An installed SoundFont is listed by file name only and never committed (docs/audio-files.md).
     if entry["kind"] != "soundfont":
         assert (EXAMPLES / entry["path"]).is_file()
-    if licences.is_project_file(entry["source"]):
+    if audio_files.is_project_file(entry["source"]):
         assert (EXAMPLES / entry["source"]).is_file()

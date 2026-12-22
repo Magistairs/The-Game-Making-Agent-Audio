@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path
 
-import licences
+import audio_files
 import measure
 import score
 import setup_check
@@ -63,10 +63,10 @@ def find_soundfont(project, soundfont):
     """
     omitted = soundfont is None
     if omitted:
-        paths = [entry["path"] for entry in licences.soundfont_entries(project)]
+        paths = [entry["path"] for entry in audio_files.soundfont_entries(project)]
         if len(paths) != 1:
             raise ValueError(
-                f"--soundfont is needed: {licences.MANIFEST} has {len(paths)} "
+                f"--soundfont is needed: {audio_files.manifest_file(project).name} has {len(paths)} "
                 f"SoundFonts: {', '.join(paths) or 'none'}"
             )
         soundfont = paths[0]
@@ -248,11 +248,11 @@ def check_pan(pans, instruments):
 
 
 def record(project, destination, file, source, soundfont, category="music"):
-    licences.add(
+    audio_files.add(
         destination,
         file,
         "music",
-        licences.manifest_path(project, source),
+        audio_files.manifest_path(project, source),
         [soundfont],
         category=category,
         loop=True,
@@ -266,9 +266,9 @@ def record_soundfont(project, destination, soundfont):
     """
     if destination != project:
         return
-    path = licences.manifest_path(project, soundfont)
-    if all(entry["path"] != path for entry in licences.soundfont_entries(project)):
-        licences.add(project, soundfont, "soundfont", "")
+    path = audio_files.manifest_path(project, soundfont)
+    if all(entry["path"] != path for entry in audio_files.soundfont_entries(project)):
+        audio_files.add(project, soundfont, "soundfont", "")
 
 
 def load_set(project, source, declared):
@@ -412,7 +412,7 @@ def render(project, song, soundfont, output, destination=None, preview=False):
     """
     destination = destination or project
     soundfont = find_soundfont(project, soundfont)
-    licences.load(project)  # a broken manifest must fail before anything is rendered
+    audio_files.load(project)  # a broken manifest must fail before anything is rendered
     soundfont = project / soundfont
     if not soundfont.is_file():
         raise ValueError(f"{soundfont}: no such SoundFont")
