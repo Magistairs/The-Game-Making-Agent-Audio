@@ -9,8 +9,11 @@ See [sheet.md](sheet.md) for what this process costs and produces. If a tool or 
 is missing, run the `tgma-audio:setup` skill: never install or download anything.
 
 1. **Gather the brief**, before writing the song: the style, the use in the game (menu,
-   exploration, combat, boss...), the mood, an approximate loop length, and whether the loop
-   must crossfade with another loop of the project. Ask for what is not given. When nobody can
+   exploration, combat, boss...), the mood, an approximate length, whether the track **loops or
+   ends**, and whether a loop must crossfade with another loop of the project. Ask for what is not
+   given: when the request does not say, ask whether the track loops (the default, and always
+   so for gameplay music) or is a **piece**, which starts, builds, ends and plays once (a
+   cutscene, a trailer, credits, sometimes a menu theme). When nobody can
    answer (unattended run), take each from the project's design documents, or else assume it
    (instruments: acoustic piano, acoustic bass, strings), and state each assumption in your
    report. When the new loop must crossfade with an existing one, read that song file first and
@@ -22,9 +25,75 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    settles. For the first four, offer 2 or 3 fitting options (fewer when fewer SoundFonts are
    installed), one line each on what it suits, plus "choose for me"; one answer may hand over
    all the remaining choices. The melody is optional: the user types notes (`C4 D4 E4`, with or
-   without durations) or lets you compose it. Keep typed notes as the song's theme and state
-   the rhythm you assumed when none was given. When a loop must crossfade with another, offer
-   no choice that changes its key, chords, tempo or length.
+   without durations), gives a recording of themselves humming it or a picture of a rough score
+   (both below), or lets you compose it. Keep typed notes as the song's theme and state the
+   rhythm you assumed when none was given. When a loop must crossfade with another, offer no
+   choice that changes its key, chords, tempo or length.
+
+   **A melody from a recording.** A recording of the user humming (or singing) their own tune is
+   another way to give the melody: one voice, 60 s at most. The recording is the user's voice:
+   it is processed locally by the script, never copied into the project and never sent to an
+   online service. Read it where it is, and convert or move nothing.
+
+   Ask for the tempo they hummed at, in beats per minute (the script does not find it; if they
+   do not know, propose the song's tempo, and try another if the durations come out halved or
+   doubled). Then, after the caution of step 3 on names (the recording's path too), run
+   (`python` instead of `python3` on Windows):
+
+   ```sh
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/hum_notes.py" "<recording>" --tempo "<beats per minute>"
+   ```
+
+   It prints the notes as a [pattern](../../docs/score-format.md#patterns) (limits:
+   [hum-notes.md](../../docs/hum-notes.md)). It has only been tried on synthetic tones: never say
+   it read the tune right. On exit code 2 it gives no notes: tell the user its message and offer
+   that they hum again or type the notes. Then **confirm the melody** as below.
+
+   **A melody from a picture.** A picture of a rough score of the user's own tune is another way
+   to give the melody: one melody line on a staff with a clef, or written note names. Chords,
+   several voices and full scores are not read. Open the image file with the Read tool. **Mark
+   each note or rhythm you are unsure of** with `?` and say why, and mark what you assumed
+   because the picture does not show it (octave, duration, key, metre). Never settle a doubt in
+   silence. Then **confirm the melody** as below.
+
+   **No readable melody** (not a score or note names, too blurred, only chords or several
+   voices): say so plainly and offer that the user types the notes. Never invent a melody and
+   attribute it to the user; compose one only if they ask, and call it yours.
+
+   **Confirm the melody** read from the user's input before any song is written:
+
+   1. **Show the notes as text,** bar by bar (state the metre you assumed): each note name with
+      its octave (and the sharps or flats of the key signature), and each rest, with its duration
+      in beats.
+   2. **Play the melody alone:** write it, one instrument and nothing else, as a song file in
+      `preview/melody.py` ([score format](../../docs/score-format.md)) at the tempo of the input,
+      and, after the caution of step 3 on names, render it (`python` instead of `python3` on
+      Windows):
+
+      ```sh
+      python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" --preview "<project folder>" "preview/melody.py" --soundfont "<name of the SoundFont>" -o "preview/melody.ogg"
+      ```
+
+      The preview gets no entry in `audio-files.json`, so it stays in `preview/`: never put it
+      under `assets/audio/` or `audio/`, where `audio_files.py check` wants an entry per file. Link
+      it as in step 7 and offer to play it (`ffplay -nodisp -autoexit "<file>"`).
+   3. **Wait for the user to confirm or correct** the notes, and offer a transposition: an
+      octave up or down when the voice sits below or above the part, or a few semitones to reach
+      the key of the song. For a recording, run the script again with `--transpose 12` (or
+      another number of semitones, negative to go down) rather than shifting the detected notes
+      by hand; the rerun prints the detected notes again, so apply each correction already made
+      to it, shifted by the same number of semitones. After a correction show the changed bars,
+      after a transposition all of them; render the preview again and ask again. Note each
+      correction.
+   4. **Only then write the song.** The confirmed notes go into the song file unchanged, as the
+      same `(pitch, beats)` pairs: same pitches, octaves, durations and rests, as the song's
+      theme (only a rest may follow the last note, to fill its bar). Never transpose, shorten or
+      adjust them without asking. If their key or length breaks the crossfade with an existing
+      loop, tell the user and let them choose.
+
+   **Unattended run:** unconfirmed notes are never used as the user's melody. Compose the theme
+   as when no melody is given, say it is yours, and name the recording or picture in your report
+   as a human step: read, preview and confirm its notes in an interactive session.
 
    **Audio direction:** `audio/audio-direction.json` ([format](../../docs/audio-direction.md)).
 
@@ -62,8 +131,15 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
 2. **Write the song** in the game project (for example `audio/src/theme.py`), in the format of
    `${CLAUDE_PLUGIN_ROOT}/docs/score-format.md`. A full example is
    `${CLAUDE_PLUGIN_ROOT}/examples/night_walk.py`. Compose your own melody: a style reference
-   given by the user describes a track, never copy its melody. End the song so that it leads
-   back to its start, since it loops.
+   given by the user describes a track, never copy its melody. End a loop so that it leads
+   back to its start.
+
+   **A piece** does not lead back to its start. Give it, as sections of the `form`:
+   - an intro: few instruments, low velocity;
+   - a build: sections that add instruments, density, register and velocity up to a climax, so
+     that the climax is clearly louder than the intro;
+   - an ending: a cadence onto the home chord, held as the last note. The render keeps what
+     rings after it, so write no rest for it.
 
    Phone and laptop speakers play almost nothing under about 200 Hz: a bass or drum part that
    must be heard there also needs energy between about 200 and 600 Hz (picked bass, low toms).
@@ -78,8 +154,11 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    shrill: move it an octave down first, and only then choose a softer instrument; a piano
    in that register was liked) and
    `silent drums` (a rest of more than 2 bars is heard as a hole in gameplay music) are the two
-   a listener notices first: fix them unless the brief asks for that sound. A
+   a listener notices first: fix them unless the brief asks for that sound. In a piece, drums may
+   rest in the intro and the ending, and a finding `across the loop point` does not apply. A
    finding never blocks a render; name each finding you kept, and why, in the hand-over.
+   A finding on the user's own melody (typed, or from a recording or a picture), `high
+   register` included, is named to them and never fixed without asking.
 
    With a direction file, check the song before rendering, after the cautions of steps 3 (names)
    and 4 (Python code, `python` on Windows). Fix a `FAIL` in the song, or ask the user before
@@ -112,6 +191,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
        --soundfont "<name of the SoundFont>" -o "assets/audio/theme.ogg"
    ```
 
+   For a piece, add `--piece`: the file goes on until the last note has died away, and its loop
+   seam is not checked.
+
    Song, `-o` and `--soundfont` paths are absolute or relative to the project folder; outside it, a
    SoundFont is matched in the manifest by file name (give its full path, not a symlink to it).
 
@@ -123,13 +205,13 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    **Place** the instruments with a `PAN` dictionary, from -1 (left) to 1 (right), centre when
    absent: `PAN = {"guitar": -0.5, "lead": 0.4}`. Keep the bass, the kick (the drums) and the lead
    in the middle or close to it, and put parts that double each other apart, one on each side.
-   Without `PAN` every instrument is in the centre and the loop is close to mono.
+   Without `PAN` every instrument is in the centre and the track is close to mono.
 6. **Fix a failed check** (exit 1: nothing is written or recorded, so an older file of that name
    stays: look at the exit code before you hand over or reuse the file):
    - `true peak`: lower the gain of the loudest instrument, often the drums;
    - `dc offset`: one instrument usually causes it, often a synth bass: change its program;
    - `leading silence` or `trailing silence`: start and end the song with notes, not rests;
-   - `loop seam`: make the last bar lead into the first.
+   - `loop seam` (never for a piece): make the last bar lead into the first.
 7. **Hand over** the file. You cannot hear it: never say it sounds good. Give it as a Markdown link
    to its absolute path (`[theme.ogg](file:///abs/path/theme.ogg)`; a bare URL is often not
    clickable in a terminal). When a tool of the session can send files, send it too, as an M4A
@@ -137,18 +219,23 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    `ffmpeg -nostdin -i "<file>" -c:a aac -b:a 192k "<copy>.m4a"`. The copy is for listening only:
    AAC can add a short gap at the loop point, so say that the seam is judged on the OGG. Otherwise,
    in an interactive session, offer to play it (`ffplay -nodisp -autoexit -loop 2 "<file>"` to hear
-   the seam), and never play it unasked: the user may be away from the machine. Report the measured values,
+   the seam; without `-loop 2` for a piece, which has none), and never play it unasked: the user may be away from the machine. Report the measured values,
    the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
-   check), what to listen for (loop point, balance, placement), and the chosen instruments (General MIDI name and
+   check), what to listen for (balance, placement, and the loop point, or the build and the ending
+   of a piece), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
-   user or you), so that the user can ask for others. Name the style and
+   user or you), so that the user can ask for others. For a melody from a recording or a picture,
+   say that it came from the user's recording or picture and which notes were corrected (bar, what
+   was read, what they gave), or that none was. Name the style and
    mood of the direction used, or say that the project has no audio direction.
-   Read the `quietest passage` line of the measurements: how far the quietest 3 s of the loop
-   are under its loudness as a whole, and when. A passage more than 3 LU under was heard as a
+   Read the `quietest passage` line of the measurements: how far the quietest 3 s of the track
+   are under its loudness as a whole, and when. In a loop, a passage more than 3 LU under was heard as a
    hole in gameplay music (one game, one owner: 3.7 LU sent back, 1.6 LU and less kept). Fill
    it before the hand-over (an instrument that rests there, a beat that stops), unless the
    brief asks for a quiet passage. Name it to the user with its time in every case: filled,
-   kept on purpose, or still more than 3 LU under after you tried. If the user finds
+   kept on purpose, or still more than 3 LU under after you tried. In a piece, never fill it:
+   report it with its time, and say whether it is the intro, the ending (often, since the last
+   note dies away there) or a passage in between. If the user finds
    the music too high or shrill, move the melody and arpeggios down an octave in every section,
    layer and track that plays them (capping only the top notes is too little), and replace a
    bright program. If the user hears clipping or dropouts the measurements do not show, check

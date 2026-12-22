@@ -83,9 +83,12 @@ def render_song(root, entry, source, folder):
     if not entry["path"].lower().endswith(".ogg"):
         raise Skipped("render_music.py only writes .ogg files")
     try:
-        if render_music.render(root, source, soundfonts[0], entry["path"], destination=folder):
+        code = render_music.render(
+            root, source, soundfonts[0], entry["path"], destination=folder, piece=not entry.get("loop")
+        )
+        if code:
             return None
-    except render_music.TrackSet:
+    except render_music.AdaptiveMusic:
         raise Skipped("adaptive music sets are not rebuilt") from None
     return folder / entry["path"]
 

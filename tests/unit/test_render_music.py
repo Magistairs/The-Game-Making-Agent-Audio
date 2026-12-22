@@ -6,6 +6,8 @@ The layer sum test alone runs the real ffmpeg.
 import array
 import json
 import math
+import re
+import shlex
 import threading
 import time
 import wave
@@ -57,6 +59,30 @@ def commands(monkeypatch, tmp_path):
     return ran, rendered
 
 
+def test_the_skill_preview_is_written_outside_the_assets_and_not_recorded(
+    monkeypatch, tmp_path, commands
+):
+    skill = Path(__file__).resolve().parents[2] / "skills/music-soundfont/SKILL.md"
+    text = re.sub(r"\\\n\s*", "", skill.read_text(encoding="utf-8"))
+    (line,) = [l for l in text.splitlines() if "render_music.py" in l and "--preview" in l]
+    args = shlex.split(line)[2:]
+    args = [{"<project folder>": ".", "<name of the SoundFont>": "font.sf2"}.get(a, a) for a in args]
+    melody = next(a for a in args if a.endswith(".py"))
+    (tmp_path / melody).parent.mkdir(parents=True)
+    (tmp_path / melody).write_text(track_song(1), encoding="utf-8")
+    monkeypatch.setattr(render_music.measure, "main", lambda argv: pytest.fail("not a loop"))
+    peaky = {"integrated loudness": -30.0, "true peak": -6.0}
+    monkeypatch.setattr(render_music.measure, "measure", lambda *a: (peaky, False))
+
+    assert render_music.main(args) == 0
+
+    assert (tmp_path / args[args.index("-o") + 1]).is_file()
+    assert audio_files.check(tmp_path) == []  # no audio file in the game's folders without an entry
+    assert not (tmp_path / audio_files.MANIFEST).exists()
+    encode = commands[0][-1]  # -30 LUFS asks for +12 dB, the true peak only leaves 4.5
+    assert encode[encode.index("-af") + 1] == "volume=4.50dB"
+
+
 @pytest.mark.parametrize("measured", [0, 1])
 def test_commands_and_outputs(monkeypatch, tmp_path, commands, measured):
     audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
@@ -75,9 +101,16 @@ def test_commands_and_outputs(monkeypatch, tmp_path, commands, measured):
     assert [c[-2] for c in stems] == [str(tmp_path / "font.sf2")] * 2
     assert [mix[i + 1] for i, a in enumerate(mix) if a == "-i"] == wavs
     graph = mix[mix.index("-filter_complex") + 1]
-    assert "[0:a]aformat=sample_fmts=flt,volume=0dB" in graph
-    assert "[1:a]aformat=sample_fmts=flt,volume=-6dB" in graph
-    assert "atrim=end_sample=96000" in graph  # 4 beats at 120 BPM, at 48 kHz
+    # The whole graph: a change to it changes the bytes of every loop. 96000 samples are 4 beats
+    # at 120 BPM, at 48 kHz.
+    assert graph.split(";") == [
+        "[0:a]aformat=sample_fmts=flt,volume=0dB[s0]",
+        "[1:a]aformat=sample_fmts=flt,volume=-6dB[s1]",
+        "[s0][s1]amix=inputs=2:duration=longest:normalize=0,asplit[a][b]",
+        "[a]atrim=end_sample=96000[head]",
+        "[b]atrim=start_sample=96000,asetpts=PTS-STARTPTS[tail]",
+        "[head][tail]amix=inputs=2:duration=first:normalize=0[out]",
+    ]
     assert encode[encode.index("-c:a") + 1] == "libvorbis"
     assert encode[encode.index("-af") + 1] == "volume=12.00dB"  # -30 LUFS to the target of -18
     assert checked == [[encode[-1], "--category", "music", "--loop"]]
@@ -266,7 +299,73 @@ def test_the_layers_sum_back_to_the_full_loop(monkeypatch, tmp_path):
     assert right / left == pytest.approx(1 / 0.6, rel=0.05)
 
 
-VARIED = LAYERED + 'VARIANTS = {"fast": {"tempo_factor": 1.25}, "low": {"transpose": -3}}\n'
+@pytest.mark.parametrize(
+    "decay, seconds",
+    [
+        (7.5, 6.9),  # falls by 8 dB per second from about -11 dBFS: silent about 6.1 s later
+        (1000, 32.0),  # hardly any decay: faded out at the end of the render
+    ],
+)
+def test_a_piece_keeps_its_tail_and_ends_in_silence(monkeypatch, tmp_path, capsys, decay, seconds):
+    """Real ffmpeg; FluidSynth is faked by a note that starts at 0.4 s and rings on."""
+    (tmp_path / "song.py").write_text(SONG, encoding="utf-8")  # 2 s long
+    (tmp_path / "font.sf2").touch()
+    real_run, real_require = render_music.run, tools.require
+
+    def run(command):
+        if command[0] != "fluidsynth":
+            return real_run(command)
+        total = round(mido.MidiFile(command[-1]).length * 48000)
+        with wave.open(command[command.index("-F") + 1], "wb") as out:
+            out.setnchannels(2)
+            out.setsampwidth(2)
+            out.setframerate(48000)
+            note = (
+                round(9000 * 10 ** (-3 * i / 48000 / decay) * math.sin(2 * math.pi * 440 * i / 48000))
+                for i in range(total - 19200)
+            )
+            frames = array.array("h", [0] * 38400) + array.array("h", (v for v in note for _ in "LR"))
+            out.writeframes(frames.tobytes())
+
+    monkeypatch.setattr(render_music, "run", run)
+    monkeypatch.setattr(
+        tools, "require", lambda name: name if name == "fluidsynth" else real_require(name)
+    )
+
+    assert render_music.main([str(tmp_path), *ARGS, "--piece"]) == 0, capsys.readouterr().out
+
+    assert "loop seam" not in capsys.readouterr().out  # measured without --loop
+    left = decode(tmp_path / "assets/audio/loop.ogg")[::2]
+    assert len(left) / 48000 == pytest.approx(seconds, abs=0.5)
+    silence = 32768 * 10 ** (-60 / 20)
+    assert max(map(abs, left[:16000])) < silence  # nothing of the tail is back on the start
+    assert max(map(abs, left[-4800:])) < silence
+    # No click: near the end no step is larger than those of the 440 Hz tone at its level there.
+    ending = left[-48000:]
+    steps = [abs(b - a) for a, b in zip(ending, ending[1:])]
+    assert max(steps) <= 2 * math.pi * 440 / 48000 * max(map(abs, ending)) + 8
+    entry = next(e for e in audio_files.load(tmp_path) if e["kind"] == "music")
+    assert not entry.get("loop", False) and entry["category"] == "music"
+
+
+@pytest.mark.parametrize(
+    "source, output, named",
+    [
+        (LAYERED, "a.ogg", "LAYERS"),
+        (SONG + 'VARIANTS = {"low": {"transpose": -3}}', "a.ogg", "VARIANTS"),
+        ('SET = {"tempo": 120, "tracks": {"a": "song.py"}}', "a.json", "SET"),
+    ],
+)
+def test_a_piece_is_refused_for_adaptive_music(tmp_path, capsys, commands, source, output, named):
+    (tmp_path / "song.py").write_text(source, encoding="utf-8")
+
+    assert render_music.main([".", *ARGS[:-1], output, "--piece"]) == 2
+
+    assert capsys.readouterr().err.startswith(f"song.py: defines {named}, which are loops: --piece")
+    assert commands == ([], [])
+
+
+VARIED = LAYERED +'VARIANTS = {"fast": {"tempo_factor": 1.25}, "low": {"transpose": -3}}\n'
 
 
 def test_each_variant_is_measured_as_its_own_loop_and_every_file_is_recorded(

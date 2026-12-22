@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 import audio_files
 import measure
 import rebuild
@@ -55,18 +57,19 @@ def test_check_changes_nothing_and_a_run_replaces_the_changed_file(tmp_path, mon
     assert capsys.readouterr().out == "assets/audio/coin.ogg: same\n"
 
 
-def test_a_song_is_rebuilt_with_its_soundfont(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("loop", [True, False])
+def test_a_song_is_rebuilt_with_its_soundfont_as_a_loop_or_a_piece(tmp_path, monkeypatch, capsys, loop):
     (tmp_path / "song.py").write_text("", encoding="utf-8")
     file = "assets/audio/loop.ogg"
     audio_files.add(tmp_path, "font.sf2", "soundfont", "")
-    audio_files.add(tmp_path, file, "music", "song.py", ["font.sf2"], "music", True)
+    audio_files.add(tmp_path, file, "music", "song.py", ["font.sf2"], "music", loop)
     seen = []
 
-    def render(project, song, soundfont, output, destination):
-        seen.append((song, soundfont, output))
+    def render(project, song, soundfont, output, destination, piece):
+        seen.append((song, soundfont, output, piece))
         (destination / output).parent.mkdir(parents=True)
         (destination / output).write_bytes(b"new")
-        audio_files.add(destination, output, "music", song, [soundfont], "music", True)
+        audio_files.add(destination, output, "music", song, [soundfont], "music", not piece)
         return 0
 
     monkeypatch.setattr(render_music, "render", render)
@@ -75,7 +78,7 @@ def test_a_song_is_rebuilt_with_its_soundfont(tmp_path, monkeypatch, capsys):
 
     assert rebuild.main([str(tmp_path), "--check"]) == 1
 
-    assert seen == [("song.py", "font.sf2", file)]
+    assert seen == [("song.py", "font.sf2", file, not loop)]
     assert capsys.readouterr().out.startswith(f"{file}: changed")
 
 
