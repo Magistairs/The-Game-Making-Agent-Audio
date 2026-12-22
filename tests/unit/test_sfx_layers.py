@@ -170,13 +170,21 @@ def test_a_recipe_needs_a_plain_name_and_its_own_suffix(tmp_path, monkeypatch, c
     assert commands == [] and "name the recipe <name>.layers.json" in capsys.readouterr().err
 
 
+def credits_file(folder, content):
+    file = folder / "credits.json"
+    file.write_text(json.dumps(content), encoding="utf-8")
+    return ["--credits", str(file)]
+
+
 def test_an_excerpt_is_cut_into_the_project_and_recorded(tmp_path, monkeypatch, capsys):
     source = tmp_path.parent / "pack" / "Gun 12.wav"
     source.parent.mkdir(exist_ok=True)
     source.write_bytes(b"audio")
     commands = fake_tools(monkeypatch)
     cut = ["excerpt", str(tmp_path), str(source), "gun", "--start", "0.9", "--length", "1"]
-    stated = ["--source", "Some pack, https://example.org", "--licence", "CC0-1.0"]
+    credit = 'Shot by $(id) `id` "Ann" \\ é'  # written by a stranger: kept as it is
+    content = {"source": "Some pack, https://example.org", "licence": "CC-BY-4.0", "attribution": credit}
+    stated = credits_file(tmp_path, content)
 
     assert sfx_layers.main(cut + stated) == 0
 
@@ -188,8 +196,8 @@ def test_an_excerpt_is_cut_into_the_project_and_recorded(tmp_path, monkeypatch, 
             "path": "audio/recordings/gun.wav",
             "kind": "recording",
             "source": "Some pack, https://example.org",
-            "licence": "CC0-1.0",
-            "attribution": "",
+            "licence": "CC-BY-4.0",
+            "attribution": credit,
         }
     ]
     assert licences.check(tmp_path) == []
@@ -199,12 +207,19 @@ def test_an_excerpt_is_cut_into_the_project_and_recorded(tmp_path, monkeypatch, 
     assert sfx_layers.main(cut + stated + ["--replace"]) == 0
 
 
-def test_an_excerpt_without_a_stated_licence_is_refused(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize(
+    "content, message",
+    [
+        ({"source": "a pack", "licence": " "}, "source and licence cannot be empty"),
+        ({"source": "a pack", "licence": "CC-BY-4.0", "credit": "Ann"}, "not a JSON object of texts"),
+    ],
+)
+def test_an_excerpt_without_a_stated_licence_is_refused(tmp_path, monkeypatch, capsys, content, message):
     source = tmp_path / "gun.wav"
     source.write_bytes(b"audio")
     commands = fake_tools(monkeypatch)
 
-    code = sfx_layers.main(["excerpt", str(tmp_path), str(source), "gun", "--source", "a pack", "--licence", " "])
+    code = sfx_layers.main(["excerpt", str(tmp_path), str(source), "gun", *credits_file(tmp_path, content)])
 
     assert code == 2 and commands == []
-    assert "--source and --licence cannot be empty" in capsys.readouterr().err
+    assert message in capsys.readouterr().err

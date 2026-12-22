@@ -24,6 +24,7 @@ CATALOGUE_PREFIX = "plinkfx sound "  # the source recorded for a catalogue sound
 CATEGORIES = ("ui", "repeated", "impact")  # the sound effect targets of measure_targets.json
 MISMATCH_DIR = ".tgma/state/sfx-mismatch"  # where the evidence of two differing measurements is kept
 OGG_QUALITY = "6"
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")  # a sound or recipe name becomes an argument of ffmpeg
 FORMATS = {"ogg": (".ogg",), "wav": (".wav",), "both": (".wav", ".ogg")}  # --format
 # Kept under the true peak limit of measure.py: the Vorbis encoder can raise the peak a little.
 PEAK_HEADROOM_DB = 0.5
@@ -109,6 +110,44 @@ def trim_silence(wav, category, folder, evidence):
     filter_wav(wav, ",".join(filters), folder)
 
 
+def finish(wav, category, loop, folder, project, suffixes):
+    """Correct the level and silence of a WAV, encode it and measure each file to keep.
+
+    Return these files and the exit code of the first measurement that fails, 0 if none does.
+    """
+    evidence = Path(project) / MISMATCH_DIR  # the project, never a temporary destination
+    set_gain(wav, category, loop, folder, evidence)
+    if not loop:  # a cut would break the loop
+        trim_silence(wav, category, folder, evidence)
+    ogg = wav.with_suffix(".ogg")
+    if ogg.suffix in suffixes:
+        run(
+            "ffmpeg", "-nostdin", "-v", "error", "-i", wav.name, "-c:a", "libvorbis", "-q:a", OGG_QUALITY,
+            *BITEXACT, ogg.name, folder=folder,
+        )
+    files = [file for file in (wav, ogg) if file.suffix in suffixes]
+    shape = ["--describe"]  # once: information for whoever chooses, never a defect
+    for file in files:
+        print(f"{file.name}:", flush=True)
+        code = measure.main([str(file), "--category", category] + (["--loop"] if loop else []) + shape)
+        shape = []
+        if code:
+            return files, code
+    return files, 0
+
+
+def publish(files, destination, source, licence, category, attribution="", loop=False):
+    """Move the finished sounds into the destination and record their licence."""
+    licences.load(destination)  # a broken manifest must fail before a file is in the project
+    output = Path(destination) / OUTPUT_DIR
+    output.mkdir(parents=True, exist_ok=True)
+    for file in files:
+        target = output / file.name
+        shutil.move(file, target)
+        licences.add(destination, target.absolute(), "sfx", source, licence, attribution, category=category, loop=loop)
+        print(f"added {target}")
+
+
 def copy_recipe(project, recipe, folder):
     """Copy a recipe of the project into the folder; return its sound name and its path in the project."""
     root = Path(project).resolve()
@@ -117,7 +156,7 @@ def copy_recipe(project, recipe, folder):
         raise ValueError(f"{recipe}: the recipe is outside the project folder")
     name = Path(recipe).stem
     # The name becomes an argument of plinkfx and ffmpeg, through cmd.exe on Windows.
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
+    if not NAME.fullmatch(name):
         raise ValueError(f"{recipe}: name the recipe with letters, digits, - and _ only")
     shutil.copyfile(file, Path(folder) / (name + ".json"))
     return name, file.relative_to(root).as_posix()
@@ -156,39 +195,16 @@ def make(project, sound, category, replace=False, suffixes=FORMATS["both"], take
         loop = json.loads(run("plinkfx", "show", sound, folder=folder)).get("loop")
         files = []
         for take, target_name in zip(takes, names):
-            wav, ogg = (Path(folder) / (target_name + suffix) for suffix in (".wav", ".ogg"))
+            wav = Path(folder) / (target_name + ".wav")
             option = [] if take is None else ["--variant", str(take - 1)]
             run("plinkfx", "render", sound, "-o", wav.name, *option, folder=folder)
-            evidence = Path(project) / MISMATCH_DIR  # the project, never a temporary destination
-            set_gain(wav, category, loop, folder, evidence)
-            if not loop:  # a cut would break the loop
-                trim_silence(wav, category, folder, evidence)
-            if ogg.suffix in suffixes:
-                run(
-                    "ffmpeg", "-nostdin", "-v", "error", "-i", wav.name, "-c:a", "libvorbis", "-q:a", OGG_QUALITY,
-                    *BITEXACT, ogg.name, folder=folder,
-                )
-            # The shape of the take, once: information for whoever chooses, never a defect.
-            shape = ["--describe"]
-            for file in (wav, ogg):
-                if file.suffix not in suffixes:
-                    continue
-                print(f"{file.name}:", flush=True)
-                code = measure.main([str(file), "--category", category] + (["--loop"] if loop else []) + shape)
-                shape = []
-                if code:
-                    if len(takes) > 1:
-                        print(f"variant {target_name} failed: no variant was written")
-                    return code
-                files.append(file)
-        licences.load(destination)  # a broken manifest must fail before a file is in the project
-        output = Path(destination) / OUTPUT_DIR
-        output.mkdir(parents=True, exist_ok=True)
-        for file in files:
-            target = output / file.name
-            shutil.move(file, target)
-            licences.add(destination, target.absolute(), "sfx", source, "CC0-1.0", category=category, loop=bool(loop))
-            print(f"added {target}")
+            finished, code = finish(wav, category, loop, folder, project, suffixes)
+            if code:
+                if len(takes) > 1:
+                    print(f"variant {target_name} failed: no variant was written")
+                return code
+            files += finished
+        publish(files, destination, source, "CC0-1.0", category, loop=bool(loop))
     return 0
 
 
@@ -203,10 +219,10 @@ def sound_or_recipe(text):
     return text if text.endswith(".json") else sound_name(text)
 
 
-def list_sounds(category):
-    """Print the plinkfx catalogue (name, plinkfx category, description), or one category of it."""
+def print_catalogue(*command):
+    """Print what the pinned plinkfx prints for `list [category]` or `show <sound>`."""
     with tempfile.TemporaryDirectory() as folder:
-        print(run("plinkfx", "list", *([category] if category else []), folder=folder), end="")
+        print(run("plinkfx", *command, folder=folder), end="")
     return 0
 
 
@@ -228,18 +244,24 @@ def main(argv=None):
         "--list", nargs="?", const="", type=lambda text: sound_name(text) if text else text,
         metavar="PLINKFX_CATEGORY", help="print the catalogue, or one plinkfx category of it, and exit",
     )
+    parser.add_argument(
+        "--show", type=sound_name, metavar="SOUND",
+        help="print the parameters of a catalogue sound as JSON, the start of a recipe, and exit",
+    )
     args = parser.parse_args(argv)
-    if args.list is not None:
-        if args.project or args.category:
-            parser.error("--list takes no project, sound or --category")
+    if args.list is not None or args.show:
+        if args.project or args.category or (args.list is not None and args.show):
+            parser.error("--list and --show take no project, sound or --category, and not each other")
     elif not (args.project and args.name and args.category):
         parser.error("the project, the sound name and --category are required")
     elif not Path(args.project).is_dir():
         parser.error(f"{args.project}: not a folder")
 
     try:
+        if args.show:
+            return print_catalogue("show", args.show)
         if args.list is not None:
-            return list_sounds(args.list)
+            return print_catalogue("list", *([args.list] if args.list else []))
         takes = [None] if args.variants == 1 else range(1, args.variants + 1)
         return make(args.project, args.name, args.category, args.replace, FORMATS[args.format], takes)
     except (tools.MissingTool, ValueError, OSError) as error:

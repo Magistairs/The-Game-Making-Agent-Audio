@@ -3,8 +3,6 @@
 import json
 import subprocess
 
-import pytest
-
 import licences
 import rebuild
 import sfx_layers
@@ -22,10 +20,7 @@ RECIPE = {
 
 
 def test_a_layered_sound_is_made_the_same_twice_and_rebuilt(tmp_path, capsys):
-    try:
-        ffmpeg = tools.require("ffmpeg")
-    except tools.MissingTool as error:
-        pytest.skip(str(error))
+    ffmpeg = tools.require("ffmpeg")
     project = tmp_path / "game"
     project.mkdir()
     # A "recording" brought by the user: two seconds of noise, the burst starts at 0.5 s.
@@ -33,7 +28,9 @@ def test_a_layered_sound_is_made_the_same_twice_and_rebuilt(tmp_path, capsys):
     source = "anoisesrc=c=white:r=44100:a=0.5:seed=3,volume='if(lt(t,0.5),0,exp(-(t-0.5)/0.2))':eval=frame"
     subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-t", "2", "-i", source, str(brought)], check=True)
     cut = ["excerpt", str(project), str(brought), "burst", "--start", "0.49", "--length", "1"]
-    assert sfx_layers.main(cut + ["--source", "made for this test", "--licence", "CC0-1.0"]) == 0
+    stated = tmp_path / "credits.json"
+    stated.write_text(json.dumps({"source": "made for this test", "licence": "CC0-1.0"}), encoding="utf-8")
+    assert sfx_layers.main(cut + ["--credits", str(stated)]) == 0
     recipe = project / "audio" / "sfx" / "boom.layers.json"
     recipe.parent.mkdir()
     recipe.write_text(json.dumps(RECIPE), encoding="utf-8")

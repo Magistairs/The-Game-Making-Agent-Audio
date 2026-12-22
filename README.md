@@ -14,9 +14,11 @@ corrected later: seven melodies moved one octave down, one mix spread from left 
 **All 24 use one free General MIDI SoundFont**,
 MuseScore_General ([licences](examples/audio-licences.json)).
 
-In each style the three moods share a key, chords and a theme, so that a game can crossfade
-between them as the action changes: **calm** for exploration or menus, **epic** to break the
-monotony, **action** for a fight or a race against time.
+In each style the three moods are separate loops, each at its own tempo, that a game switches
+between as the action changes: **calm** for exploration or menus, **epic** to break the
+monotony, **action** for a fight or a race against time. For moods that must crossfade, say
+so in your request: they are then written with one key, one chord progression and one
+length, at the same tempo or twice it.
 
 | Style | What was asked | Loops | Instruments Claude chose |
 |---|---|---|---|
@@ -199,7 +201,8 @@ python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|rep
 
 # Cut an excerpt of a recording into <project>/audio/recordings/, then mix a recipe of layers
 # (<name>.layers.json, path relative to <project>) into <project>/assets/audio/
-python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> --source <pack, URL> --licence <licence>
+# <credits.json> holds "source", "licence" and, if a credit is asked for, "attribution"
+python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> --credits <credits.json>
 python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category ui|repeated|impact
 
 # Report faults of writing in a song before rendering it (docs/score-format.md)
