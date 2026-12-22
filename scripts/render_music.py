@@ -44,8 +44,6 @@ OGG_QUALITY = 5
 LAYERED_OGG_QUALITY = 10
 # Each FluidSynth process holds the whole SoundFont: this bounds the memory of a render.
 MAX_PARALLEL_STEMS = 4
-# The licence of a file rendered with a SoundFont that has no manifest entry: nobody stated it.
-NO_LICENCE = {"licence": ""}
 
 
 def run(command):
@@ -86,12 +84,6 @@ def find_soundfont(project, soundfont):
     if omitted:
         print(f"SoundFont: {project / soundfont}")
     return soundfont
-
-
-def soundfont_entry(project, soundfont):
-    """The manifest entry of the SoundFont, or None when it has none."""
-    path = licences.manifest_path(project, soundfont)
-    return next((e for e in licences.soundfont_entries(project) if e["path"] == path), None)
 
 
 def render_stems(midi, soundfont, folder):
@@ -252,27 +244,28 @@ def check_pan(pans, instruments):
             raise ValueError(f"PAN: {name!r}: {position} is outside -1 (left) to 1 (right)")
 
 
-def record(project, destination, file, source, licence, soundfont, category="music"):
+def record(project, destination, file, source, soundfont, category="music"):
     licences.add(
         destination,
         file,
         "music",
         licences.manifest_path(project, source),
-        licence["licence"],
-        licence.get("attribution", ""),
         [soundfont],
         category=category,
         loop=True,
     )
 
 
-def record_soundfont(project, destination, soundfont, entry):
-    """Add the SoundFont to the manifest of the project, with an empty licence, if it has no entry.
+def record_soundfont(project, destination, soundfont):
+    """Add the SoundFont to the manifest of the project, if it has no entry.
 
     Nothing for a render into another folder (rebuild): the project is left as it is.
     """
-    if entry is None and destination == project:
-        licences.add(project, soundfont, "soundfont", "", "")
+    if destination != project:
+        return
+    path = licences.manifest_path(project, soundfont)
+    if all(entry["path"] != path for entry in licences.soundfont_entries(project)):
+        licences.add(project, soundfont, "soundfont", "")
 
 
 def load_set(project, source, declared):
@@ -341,7 +334,7 @@ def load_set(project, source, declared):
     return tracks, bar, switch_bars
 
 
-def render_set(project, source, declared, soundfont, entry, output, destination):
+def render_set(project, source, declared, soundfont, output, destination):
     """Write one loop per track, then the manifest the game reads, if all the loops pass.
 
     Return the exit code of the measurement.
@@ -380,14 +373,14 @@ def render_set(project, source, declared, soundfont, entry, output, destination)
 
     text = json.dumps({"sample_rate": SAMPLE_RATE, "tracks": manifest}, indent=2)
     (destination / output).write_text(text + "\n", encoding="utf-8")
-    record_soundfont(project, destination, soundfont, entry)
+    record_soundfont(project, destination, soundfont)
     for file in written:
-        record(project, destination, file, source, entry or NO_LICENCE, soundfont)
+        record(project, destination, file, source, soundfont)
     return 0
 
 
 def render(project, song, soundfont, output, destination=None):
-    """Write the loop, its layers, its variants and their licence entries if all of them pass.
+    """Write the loop, its layers, its variants and their manifest entries if all of them pass.
 
     A file that defines SET is a track set: see render_set.
     With `destination`, they go to that folder instead of the project.
@@ -395,7 +388,7 @@ def render(project, song, soundfont, output, destination=None):
     """
     destination = destination or project
     soundfont = find_soundfont(project, soundfont)
-    entry = soundfont_entry(project, soundfont)
+    licences.load(project)  # a broken manifest must fail before anything is rendered
     soundfont = project / soundfont
     if not soundfont.is_file():
         raise ValueError(f"{soundfont}: no such SoundFont")
@@ -403,7 +396,7 @@ def render(project, song, soundfont, output, destination=None):
     if "SET" in module:
         if not output.lower().endswith(".json"):
             raise TrackSet(f"{song}: a track set: the output is its manifest, a .json file")
-        return render_set(project, song, module["SET"], soundfont, entry, output, destination)
+        return render_set(project, song, module["SET"], soundfont, output, destination)
 
     midi = score_midi(module, song, song)
     if not output.lower().endswith(".ogg"):
@@ -460,11 +453,11 @@ def render(project, song, soundfont, output, destination=None):
         for file, ogg in written.items():
             shutil.move(ogg, destination / file)
 
-    record_soundfont(project, destination, soundfont, entry)
+    record_soundfont(project, destination, soundfont)
     for file in written:
         # A layer is quieter than the mix by design: no category, so no loudness target.
         category = "music" if file == output else None
-        record(project, destination, file, song, entry or NO_LICENCE, soundfont, category)
+        record(project, destination, file, song, soundfont, category)
     return 0
 
 

@@ -1,4 +1,4 @@
-"""Render a plinkfx sound into a project, correct its level and silence, measure it, record its CC0 licence.
+"""Render a plinkfx sound into a project, correct its level and silence, measure it, record it.
 
 Exit code: 0 the sound is in the project, 1 it has a defect, 2 it could not be made.
 The shape of each sound (attack, ring, centre, bands) is printed with its measurements.
@@ -136,15 +136,15 @@ def finish(wav, category, loop, folder, project, suffixes):
     return files, 0
 
 
-def publish(files, destination, source, licence, category, attribution="", loop=False):
-    """Move the finished sounds into the destination and record their licence."""
+def publish(files, destination, source, category, loop=False):
+    """Move the finished sounds into the destination and record them."""
     licences.load(destination)  # a broken manifest must fail before a file is in the project
     output = Path(destination) / OUTPUT_DIR
     output.mkdir(parents=True, exist_ok=True)
     for file in files:
         target = output / file.name
         shutil.move(file, target)
-        licences.add(destination, target.absolute(), "sfx", source, licence, attribution, category=category, loop=loop)
+        licences.add(destination, target.absolute(), "sfx", source, category=category, loop=loop)
         print(f"added {target}")
 
 
@@ -204,7 +204,7 @@ def make(project, sound, category, replace=False, suffixes=FORMATS["both"], take
                     print(f"variant {target_name} failed: no variant was written")
                 return code
             files += finished
-        publish(files, destination, source, "CC0-1.0", category, loop=bool(loop))
+        publish(files, destination, source, category, loop=bool(loop))
     return 0
 
 
@@ -219,10 +219,10 @@ def sound_or_recipe(text):
     return text if text.endswith(".json") else sound_name(text)
 
 
-def list_sounds(category):
-    """Print the plinkfx catalogue (name, plinkfx category, description), or one category of it."""
+def print_catalogue(*command):
+    """Print what the pinned plinkfx prints for `list [category]` or `show <sound>`."""
     with tempfile.TemporaryDirectory() as folder:
-        print(run("plinkfx", "list", *([category] if category else []), folder=folder), end="")
+        print(run("plinkfx", *command, folder=folder), end="")
     return 0
 
 
@@ -244,18 +244,24 @@ def main(argv=None):
         "--list", nargs="?", const="", type=lambda text: sound_name(text) if text else text,
         metavar="PLINKFX_CATEGORY", help="print the catalogue, or one plinkfx category of it, and exit",
     )
+    parser.add_argument(
+        "--show", type=sound_name, metavar="SOUND",
+        help="print the parameters of a catalogue sound as JSON, the start of a recipe, and exit",
+    )
     args = parser.parse_args(argv)
-    if args.list is not None:
-        if args.project or args.category:
-            parser.error("--list takes no project, sound or --category")
+    if args.list is not None or args.show:
+        if args.project or args.category or (args.list is not None and args.show):
+            parser.error("--list and --show take no project, sound or --category, and not each other")
     elif not (args.project and args.name and args.category):
         parser.error("the project, the sound name and --category are required")
     elif not Path(args.project).is_dir():
         parser.error(f"{args.project}: not a folder")
 
     try:
+        if args.show:
+            return print_catalogue("show", args.show)
         if args.list is not None:
-            return list_sounds(args.list)
+            return print_catalogue("list", *([args.list] if args.list else []))
         takes = [None] if args.variants == 1 else range(1, args.variants + 1)
         return make(args.project, args.name, args.category, args.replace, FORMATS[args.format], takes)
     except (tools.MissingTool, ValueError, OSError) as error:

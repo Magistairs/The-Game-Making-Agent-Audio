@@ -1,8 +1,7 @@
 # The Game Making Agent: Audio
 
 A [Claude Code](https://claude.com/claude-code) plugin that makes the audio of a game: sound
-effects and music loops, written into your project as ready-to-use OGG files, measured, and
-with their licence recorded.
+effects and music loops, written into your project as ready-to-use OGG files and measured.
 
 ## Listen: 8 styles, 3 moods each
 
@@ -11,11 +10,13 @@ process. **The request was only a genre and a use**: "music for a cozy sailing g
 loop, an epic one to break the monotony, and an action one for tense moments". Nobody wrote,
 chose or corrected a melody, an instrument, a tempo or a mix: Claude picked them all.
 **All 24 use one free General MIDI SoundFont**,
-MuseScore_General ([licences](examples/audio-licences.json)).
+MuseScore_General (MIT, parts PD or CC0; [credits](examples/audio-licences.json)).
 
-In each style the three moods share a key, chords and a theme, so that a game can crossfade
-between them as the action changes: **calm** for exploration or menus, **epic** to break the
-monotony, **action** for a fight or a race against time.
+In each style the three moods are separate loops, each at its own tempo, that a game switches
+between as the action changes: **calm** for exploration or menus, **epic** to break the
+monotony, **action** for a fight or a race against time. For moods that must crossfade, say
+so in your request: they are then written with one key, one chord progression and one
+length, at the same tempo or twice it.
 
 | Style | What was asked | Loops | Instruments Claude chose |
 |---|---|---|---|
@@ -50,13 +51,13 @@ Each indication you give replaces a guess:
 - **SoundFont**: the biggest change. One General MIDI SoundFont does everything correctly
   but nothing like a dedicated one: its synths sound like a 1990s keyboard, its guitars are
   thin. A SoundFont made for one style (analog synths, an orchestral library, a real guitar)
-  lifts every loop of that style. Check its licence: the music inherits it.
+  lifts every loop of that style.
 
 Then listen and say what is wrong: the song is code, so every change is one more render.
 
 ### And a sound effect
 
-From a plinkfx recipe of its own, CC0:
+From a plinkfx recipe of its own:
 [sword-clash.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/sword-clash.ogg),
 two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)), and
 [shotgun-low.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/shotgun-low.ogg),
@@ -71,12 +72,12 @@ a low, short shot made to repeat ([recipe](examples/sfx/shotgun-low.json)).
 You ask Claude for a sound ("a coin pickup", "a calm village loop") and a **process** makes
 it. A process is a Claude Code skill plus scripts:
 
-| Process | Makes | Needs | Output licence |
-|---|---|---|---|
-| `sfx-plinkfx` | sound effects synthesised by [plinkfx](https://github.com/maximilianfeix/plinkfx): interface, pickups, jumps, hits, explosions, magic... | ffmpeg, Node.js | CC0, no credit needed |
-| `sfx-layers` | sound effects that need the grain of a recording (gunshots, explosions, heavy impacts): excerpts of recordings you bring, mixed with a synthesised low end and bands of noise from a recipe | ffmpeg, your recordings | that of your recordings |
-| `music-soundfont` | instrumental music loops: Claude writes the song as Python, which is rendered to MIDI, then to one stem per instrument through a SoundFont, then mixed | FluidSynth, ffmpeg, mido, a SoundFont | that of the SoundFont |
-| `music-adaptive` | from one song: the full loop, layers your game can stack or fade, and faster or transposed variants; or, from one song per track, a track set your game switches between on a bar line | same as `music-soundfont` | that of the SoundFont |
+| Process | Makes | Needs |
+|---|---|---|
+| `sfx-plinkfx` | sound effects synthesised by [plinkfx](https://github.com/maximilianfeix/plinkfx): interface, pickups, jumps, hits, explosions, magic... | ffmpeg, Node.js |
+| `sfx-layers` | sound effects that need the grain of a recording (gunshots, explosions, heavy impacts): excerpts of recordings you bring, mixed with a synthesised low end and bands of noise from a recipe | ffmpeg, your recordings |
+| `music-soundfont` | instrumental music loops: Claude writes the song as Python, which is rendered to MIDI, then to one stem per instrument through a SoundFont, then mixed | FluidSynth, ffmpeg, mido, a SoundFont |
+| `music-adaptive` | from one song: the full loop, layers your game can stack or fade, and faster or transposed variants; or, from one song per track, a track set your game switches between on a bar line | same as `music-soundfont` |
 
 Another skill, `setup`, checks what is missing and tells you how to install it.
 
@@ -87,19 +88,16 @@ Every process:
 - **measures its output** (true peak, loudness, leading and trailing silence, loop seam) and
   refuses to write a file that fails. Sound effects are corrected first (gain, silence trim);
 - **records** every file it writes, and every SoundFont it used, in `audio-licences.json` at the
-  root of your project, with the licence of its SoundFont, or an empty one that you fill in
-  (`python3 scripts/licences.py credits <project>` prints the credit lines your game owes and
-  the gaps);
-- **has a sheet** (`skills/<process>/sheet.md`) that states its run mode, cost, output
-  licence, styles covered and how its output is checked, so that you or an agent can choose
-  a process from facts.
+  root of your project ([format](docs/licence-manifest.md));
+- **has a sheet** (`skills/<process>/sheet.md`) that states its run mode, cost, styles covered
+  and how its output is checked, so that you or an agent can choose a process from facts.
 
 What it does not do:
 
 - **It cannot listen.** Measurements catch technical defects, not bad taste: listen to every
   sound before you ship it. The plugin never claims that a sound is good.
 - No voice or text-to-speech. No recordings of its own: `sfx-layers` works on the ones you
-  bring, with their licence.
+  bring.
 - No audio engine for your game: it makes files, your game plays them.
 - It never installs anything by itself: it tells you what to install.
 
@@ -127,7 +125,7 @@ winget install Python.Python.3.13 Gyan.FFmpeg FluidSynth.FluidSynth
 python -m pip install mido
 ```
 
-Then download the MuseScore_General SoundFont (MIT, parts PD or CC0) from the official
+Then download the MuseScore_General SoundFont from the official
 MuseScore archive:
 [MuseScore_General.sf2](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2)
 into `%USERPROFILE%\soundfonts`.
@@ -144,9 +142,7 @@ Open Claude Code in your game project and ask, in your own words:
 
 1. **"Set up the audio tools."** The `setup` skill checks FluidSynth, ffmpeg, mido, Node.js,
    plinkfx and your SoundFonts, and lists what is missing with the install line for your system. An
-   installed SoundFont is used at once: the plugin never asks for its licence. The licences are
-   yours to manage: the first render records the SoundFont with an empty licence, which
-   `licences.py check` reports until you fill it in.
+   installed SoundFont is used at once.
 2. **"Add a coin pickup sound."** The `sfx-plinkfx` skill picks a sound from the plinkfx
    catalogue and writes it to `assets/audio/` as WAV and OGG. When none fits, it writes a
    recipe of your project in `audio/sfx/` and changes it from what you hear.
@@ -198,8 +194,8 @@ python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|rep
 
 # Cut an excerpt of a recording into <project>/audio/recordings/, then mix a recipe of layers
 # (<name>.layers.json, path relative to <project>) into <project>/assets/audio/
-# <credits.json> holds "source", "licence" and, if a credit is asked for, "attribution"
-python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> --credits <credits.json>
+# --source-file, optional: a text file that says where the recording comes from
+python3 scripts/sfx_layers.py excerpt <project> <recording> <name> --start <s> --length <s> [--source-file <source.txt>]
 python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category ui|repeated|impact
 
 # Render a song to an OGG loop
@@ -226,7 +222,7 @@ python3 scripts/picture.py <file> <output.png> [--against <other file>]
 # (--candidate is repeated; --start and --fastest are the seconds between two plays)
 python3 scripts/listening_page.py <page.html> --title <title> --candidate <file> <label> [--current <file>] [--music <file>] --start 0.6 --fastest 0.33
 
-# Check that every audio file and SoundFont of a project has a licence entry
+# Check that every audio file and SoundFont of a project has a manifest entry
 python3 scripts/licences.py check <project>
 
 # Check the project's audio direction, or a song against one of its styles and moods
@@ -235,14 +231,9 @@ python3 scripts/direction.py check <project>
 python3 scripts/direction.py song <project> <song.py> --style <name> --mood <name>
 ```
 
-## Licences
+## Licence
 
 The plugin is under [Apache 2.0 with the Commons Clause](LICENSE): you may use, modify and share it, not sell it or a modified version, as a product or as a hosted or paid service. It is not open source.
-
-The licence of the audio you make depends on the process: plinkfx sounds are CC0, and music
-takes the licence of the SoundFont it was rendered with. Some SoundFonts restrict the use of
-the music made with them, so check before you ship. Every file and its source are listed in
-your project's `audio-licences.json` ([format](docs/licence-manifest.md)).
 
 ## More
 

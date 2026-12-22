@@ -23,11 +23,12 @@ the audio settings.
   sounds.
 - Volumes are stored as linear values in the settings and converted to decibels in one
   place.
-- Audio settings are saved with the other settings (the project’s saves guidance).
+- Audio settings are saved with the other settings.
 - The game starts at a moderate master volume, never at full scale.
 
 ## How to verify
 
 - A test sets each bus volume and checks the bus gain.
-- A loudness script reports each file against the target, when the tool exists.
+- A loudness script reports each file against the target: this plugin's
+  `scripts/measure.py --all <project folder>`.
 - The balance of the mix is the human's call, with headphones and speakers.

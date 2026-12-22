@@ -1,6 +1,6 @@
 ---
 name: sfx-plinkfx
-description: Use when making a synthesised sound effect such as a UI click, hit, coin or jump. Render a plinkfx sound or recipe to WAV and OGG, measure it and record its CC0 licence. No API key.
+description: Use when making a synthesised sound effect such as a UI click, hit, coin or jump. Render a plinkfx sound or recipe to WAV and OGG, measure it and record it in the project. No API key.
 ---
 
 # Sound effects through plinkfx
@@ -113,7 +113,7 @@ the shell expands the command first.
    (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and Windows):
 
    ```sh
-   node "${CLAUDE_PLUGIN_ROOT}/node_modules/plinkfx/dist/cli.js" show <sound>
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_plinkfx.py" --show <sound>
    ```
 
    Save the JSON as `audio/sfx/<recipe>.json` in the game project, change it, and render it
