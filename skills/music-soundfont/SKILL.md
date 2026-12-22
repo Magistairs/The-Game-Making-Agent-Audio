@@ -143,8 +143,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    Read the `quietest passage` line of the measurements: how far the quietest 3 s of the loop
    are under its loudness as a whole, and when. A passage more than 3 LU under was heard as a
    hole in gameplay music (one game, one owner: 3.7 LU sent back, 1.6 LU and less kept). Fill
-   it before the hand-over (an instrument that rests there, a beat that stops), or, when the
-   brief asks for a quiet passage, keep it and name it to the user with its time. If the user finds
+   it before the hand-over (an instrument that rests there, a beat that stops), unless the
+   brief asks for a quiet passage. Name it to the user with its time in every case: filled,
+   kept on purpose, or still more than 3 LU under after you tried. If the user finds
    the music too high or shrill, move the melody and arpeggios down an octave in every section,
    layer and track that plays them (capping only the top notes is too little), and replace a
    bright program. If the user hears clipping or dropouts the measurements do not show, check
