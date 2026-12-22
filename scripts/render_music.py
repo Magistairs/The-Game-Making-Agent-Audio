@@ -39,6 +39,9 @@ SAMPLE_RATE = 48000
 # end of the loop is heard at the next turn, and the seam does not click.
 TAIL_SECONDS = 3
 OGG_QUALITY = 5
+# Kept under the true peak limit of measure.py in a preview, which no measurement checks
+# afterwards: the Vorbis encoder can raise the peak a little.
+PREVIEW_HEADROOM_DB = 0.5
 # For a song with layers, loop and layers alike: the layers only sum to the loop as closely as
 # Vorbis keeps each of them, so it gets its highest quality (files about 3 times larger).
 LAYERED_OGG_QUALITY = 10
@@ -392,10 +395,13 @@ def render_preview(midi, soundfont, output):
     with tempfile.TemporaryDirectory() as temporary:
         folder = Path(temporary)
         [stem] = render_stems(midi, soundfont, folder)
-        loudness = measure.measure(stem, False, targets)[0]["integrated loudness"]
+        result = measure.measure(stem, False, targets)[0]
+        loudness = result["integrated loudness"]
         target = targets["categories"]["music"]["loudness_lufs"]
+        wanted = 0 if loudness is None else target - loudness
+        room = measure.MAX_TRUE_PEAK_DBTP - PREVIEW_HEADROOM_DB - result["true peak"]
         ogg = folder / "preview.ogg"
-        encode(stem, 0 if loudness is None else target - loudness, ogg, OGG_QUALITY)
+        encode(stem, min(wanted, room), ogg, OGG_QUALITY)
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(ogg, output)
     return 0

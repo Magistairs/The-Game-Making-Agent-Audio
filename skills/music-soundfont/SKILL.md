@@ -38,14 +38,15 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
       why, and mark what you assumed because the picture does not show it (octave, duration,
       key, metre). Never settle a doubt in silence.
    3. **Play the melody alone:** write it, one instrument and nothing else, as a song file in
-      `audio/preview/melody.py` ([score format](../../docs/score-format.md)), and after the
+      `preview/melody.py` ([score format](../../docs/score-format.md)), and after the
       caution of step 3 on names, render it (`python` instead of `python3` on Windows):
 
       ```sh
-      python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" --preview "<project folder>" "audio/preview/melody.py" --soundfont "<name of the SoundFont>" -o "audio/preview/melody.ogg"
+      python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" --preview "<project folder>" "preview/melody.py" --soundfont "<name of the SoundFont>" -o "preview/melody.ogg"
       ```
 
-      The preview is outside the game's assets and gets no entry in the licence manifest. Link
+      The preview gets no entry in the licence manifest, so it stays in `preview/`: never put it
+      under `assets/audio/` or `audio/`, where `licences.py check` wants an entry per file. Link
       it as in step 7 and offer to play it (`ffplay -nodisp -autoexit "<file>"`).
    4. **Wait for the user to confirm or correct** the notes. After a correction, show the
       changed bars, render the preview again and ask again. Note each correction.
@@ -178,8 +179,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    check), what to listen for (loop point, balance, placement), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
    user or you), so that the user can ask for others. For a melody read from a picture, say
-      that it came from the user's picture and which notes were corrected (bar, what you read,
-      what they gave), or that none was. Name the style and
+   that it came from the user's picture and which notes were corrected (bar, what you read,
+   what they gave), or that none was. Name the style and
    mood of the direction used, or say that the project has no audio direction.
    Read the `quietest passage` line of the measurements: how far the quietest 3 s of the loop
    are under its loudness as a whole, and when. A passage more than 3 LU under was heard as a

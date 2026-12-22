@@ -71,13 +71,16 @@ def test_the_skill_preview_is_written_outside_the_assets_and_not_recorded(
     (tmp_path / melody).parent.mkdir(parents=True)
     (tmp_path / melody).write_text(track_song(1), encoding="utf-8")
     monkeypatch.setattr(render_music.measure, "main", lambda argv: pytest.fail("not a loop"))
+    peaky = {"integrated loudness": -30.0, "true peak": -6.0}
+    monkeypatch.setattr(render_music.measure, "measure", lambda *a: (peaky, False))
 
     assert render_music.main(args) == 0
 
-    output = Path(args[args.index("-o") + 1])
-    assert (tmp_path / output).is_file()
-    assert output.parts[0] != "assets" and not (tmp_path / "assets").exists()
+    assert (tmp_path / args[args.index("-o") + 1]).is_file()
+    assert licences.check(tmp_path) == []  # no audio file in the game's folders without an entry
     assert not (tmp_path / licences.MANIFEST).exists()
+    encode = commands[0][-1]  # -30 LUFS asks for +12 dB, the true peak only leaves 4.5
+    assert encode[encode.index("-af") + 1] == "volume=4.50dB"
 
 
 @pytest.mark.parametrize("measured", [0, 1])
