@@ -254,8 +254,10 @@ is a fact about the notes, which may be what the writer wants.
 
 The last two come from listening, in one game and one style (fast electronic music): a melody
 from E5 to C6 was refused as shrill and accepted an octave lower, and a track whose drums
-stopped was heard as having holes. A flute or a music box may live above G5, and a calm track
-may open without drums: keep such a finding when the style asks for it, and say so.
+stopped was heard as having holes. The instrument counts: the refused melody was a saw lead,
+and the same owner liked a lo-fi piano melody from A4 to D6 as much as its copy an octave
+lower. A piano, a flute or a music box may live above G5, and a calm track may open without
+drums: keep such a finding when the style asks for it, and say so.
 
 ## Errors
 

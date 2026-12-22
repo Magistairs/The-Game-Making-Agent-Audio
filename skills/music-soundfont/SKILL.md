@@ -74,8 +74,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    `python` on Windows): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lint_score.py" "audio/src/theme.py"`
    prints one line per fault its notes show
    ([Lint](../../docs/score-format.md#lint)). Change the song for each finding, or keep it when
-   the style wants it. `high register` (a melody that lives at or above G5 was refused by ear as
-   shrill: move it an octave down first, and only then choose a softer instrument) and
+   the style wants it. `high register` (a synth lead that lives at or above G5 was refused by ear as
+   shrill: move it an octave down first, and only then choose a softer instrument; a piano
+   in that register was liked) and
    `silent drums` (a rest of more than 2 bars is heard as a hole in gameplay music) are the two
    a listener notices first: fix them unless the brief asks for that sound. A
    finding never blocks a render; name each finding you kept, and why, in the hand-over.
