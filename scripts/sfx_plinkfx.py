@@ -219,10 +219,10 @@ def sound_or_recipe(text):
     return text if text.endswith(".json") else sound_name(text)
 
 
-def list_sounds(category):
-    """Print the plinkfx catalogue (name, plinkfx category, description), or one category of it."""
+def print_catalogue(*command):
+    """Print what the pinned plinkfx prints for `list [category]` or `show <sound>`."""
     with tempfile.TemporaryDirectory() as folder:
-        print(run("plinkfx", "list", *([category] if category else []), folder=folder), end="")
+        print(run("plinkfx", *command, folder=folder), end="")
     return 0
 
 
@@ -244,18 +244,24 @@ def main(argv=None):
         "--list", nargs="?", const="", type=lambda text: sound_name(text) if text else text,
         metavar="PLINKFX_CATEGORY", help="print the catalogue, or one plinkfx category of it, and exit",
     )
+    parser.add_argument(
+        "--show", type=sound_name, metavar="SOUND",
+        help="print the parameters of a catalogue sound as JSON, the start of a recipe, and exit",
+    )
     args = parser.parse_args(argv)
-    if args.list is not None:
-        if args.project or args.category:
-            parser.error("--list takes no project, sound or --category")
+    if args.list is not None or args.show:
+        if args.project or args.category or (args.list is not None and args.show):
+            parser.error("--list and --show take no project, sound or --category, and not each other")
     elif not (args.project and args.name and args.category):
         parser.error("the project, the sound name and --category are required")
     elif not Path(args.project).is_dir():
         parser.error(f"{args.project}: not a folder")
 
     try:
+        if args.show:
+            return print_catalogue("show", args.show)
         if args.list is not None:
-            return list_sounds(args.list)
+            return print_catalogue("list", *([args.list] if args.list else []))
         takes = [None] if args.variants == 1 else range(1, args.variants + 1)
         return make(args.project, args.name, args.category, args.replace, FORMATS[args.format], takes)
     except (tools.MissingTool, ValueError, OSError) as error:
