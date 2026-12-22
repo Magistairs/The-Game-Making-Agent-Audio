@@ -13,9 +13,11 @@ chose or corrected a melody, an instrument, a tempo or a mix: Claude picked them
 **All 24 use one free General MIDI SoundFont**,
 MuseScore_General ([licences](examples/audio-licences.json)).
 
-In each style the three moods share a key, chords and a theme, so that a game can crossfade
-between them as the action changes: **calm** for exploration or menus, **epic** to break the
-monotony, **action** for a fight or a race against time.
+In each style the three moods are separate loops, each at its own tempo, that a game switches
+between as the action changes: **calm** for exploration or menus, **epic** to break the
+monotony, **action** for a fight or a race against time. For moods that must crossfade, say
+so in your request: they are then written with one key, one chord progression and one
+length, at the same tempo or twice it.
 
 | Style | What was asked | Loops | Instruments Claude chose |
 |---|---|---|---|
