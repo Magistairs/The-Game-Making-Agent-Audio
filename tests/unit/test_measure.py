@@ -79,6 +79,45 @@ def test_music_reports_how_far_the_side_is_under_the_mid(tmp_path, capsys):
     assert "side under mid" not in capsys.readouterr().out
 
 
+def ebur128_frames(levels):
+    """A fake ebur128 log: one frame line every second, with these short-term levels."""
+    return "\n".join(
+        f"[Parsed_ebur128_0 @ 0x55d] t: {second + 0.999979:<10} TARGET:-23 LUFS    M: -18.0 S:{level:6.1f}"
+        f"     I: -18.0 LUFS       LRA:   0.0 LU  FTPK: -6.0 -6.0 dBFS  TPK: -6.0 -6.0 dBFS"
+        for second, level in enumerate(levels)
+    )
+
+
+def test_quietest_passage_is_the_lowest_whole_window_under_the_integrated_loudness():
+    # The first two frames hold less than 3 s: their level is not that of a passage.
+    log = ebur128_frames([-120.7, -40.0, -18.5, -17.0, -21.7, -19.0])
+    depth, start, end = measure.quietest_passage(log, -18.0)
+    assert (round(depth, 1), round(start, 1), round(end, 1)) == (3.7, 2.0, 5.0)
+
+
+def test_no_quietest_passage_under_one_whole_window_or_without_a_loudness():
+    assert measure.quietest_passage(ebur128_frames([-120.7, -40.0]), -18.0) is None
+    assert measure.quietest_passage(ebur128_frames([-18.0] * 5), None) is None
+
+
+def test_music_prints_its_quietest_passage_and_never_fails_on_it(tmp_path, capsys):
+    # 4 s at the level of the music target, then 4 s 12 dB lower: a hollow second half.
+    hollow = write_wav(tmp_path / "hollow.wav", sine(0.18, 4) + sine(0.045, 4))
+    measure.main([hollow, "--category", "music"])
+    out = capsys.readouterr().out.splitlines()
+    line = dict(line.split(": ", 1) for line in out if ": " in line)["quietest passage"]
+    depth = float(line.split()[0])
+    # The first window that lies whole in the quiet half.
+    assert 8 < depth < 12 and line.endswith("from 4.0 s to 7.0 s")
+    assert not [line for line in out if line.startswith("FAIL quietest")]
+
+    short = write_wav(tmp_path / "short.wav", sine(0.18, 2))
+    measure.main([short, "--category", "music"])
+    assert "quietest passage" not in capsys.readouterr().out
+    measure.main([hollow, "--category", "impact"])
+    assert "quietest passage" not in capsys.readouterr().out
+
+
 def describe(capsys, path):
     """Exit code and output lines of a measure with and without --describe."""
     runs = []
