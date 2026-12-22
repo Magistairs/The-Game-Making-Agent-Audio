@@ -20,7 +20,8 @@ Synthesised game sound effects from the plinkfx catalogue, with a retro to casua
 character: interface, pickups, jumps, hits, explosions, power-ups, shots, footsteps, magic,
 alerts, jingles, mechanisms, world, creatures, nature, cards, vehicles, horror, farm, sci-fi
 and puzzle. When none fits, a recipe of the project (a plinkfx JSON file, synthesised the
-same way). No recordings, no realistic foley, no voice, no music tracks.
+same way). No recordings, no voice, no music tracks: a sound that needs the grain of a real
+recording (a realistic shot, an explosion) is for `sfx-layers`.
 
 ## Output check
 
