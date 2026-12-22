@@ -1,7 +1,7 @@
 """Check the audio direction file of a project, or a song against it (docs/audio-direction.md).
 
 Exit code: 0 all is well, 1 the file has a problem or the song fails a check, 2 the song has
-a mistake that score.py reports in one line.
+a mistake that score.py reports in one line, or mido is not installed.
 """
 
 import argparse
@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import score
+import tools
 
 FILE = "audio/audio-direction.json"
 
@@ -147,7 +148,11 @@ def main(argv=None):
     checking.add_argument("--mood", required=True)
     args = parser.parse_args(argv)
 
-    data, problems = load(args.project)
+    try:
+        data, problems = load(args.project)
+    except tools.MissingTool as error:  # mido, which checks the key of each mood
+        print(error, file=sys.stderr)
+        return 2
     if problems:
         print(*problems, sep="\n", file=sys.stderr)
         return 1

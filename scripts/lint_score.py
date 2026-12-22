@@ -8,6 +8,7 @@ import itertools
 import sys
 
 import score
+import tools
 
 # Share of the note time of an instrument that may lie outside the scale of the key.
 MAX_OUT_OF_KEY_SHARE = 0.10
@@ -220,6 +221,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         song, midi = score.load_song(args.song)
+    except tools.MissingTool as error:
+        print(error, file=sys.stderr)
+        return 2
     except ValueError as error:
         print(f"{args.song}: {' '.join(str(error).splitlines())}", file=sys.stderr)
         return 2
