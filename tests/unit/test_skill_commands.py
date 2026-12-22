@@ -22,6 +22,16 @@ def unquoted_paths(text):
     return [path for words in arguments for path in PATH.findall(" ".join(words))]
 
 
+def test_the_excerpt_command_takes_source_licence_and_credit_from_a_file():
+    """A pack's author writes these three: in a command, the shell would expand them."""
+    text = (ROOT / "skills" / "sfx-layers" / "SKILL.md").read_text(encoding="utf-8")
+    [excerpt] = [command for command in commands(text) if 'sfx_layers.py" excerpt' in command]
+    assert '--credits "<credits file>"' in excerpt
+    assert not re.search("--source|--licence|--attribution", text)
+    for rule in ('"source"', '"licence"', '"attribution"', "editing tool", "never in a command"):
+        assert rule in text, rule
+
+
 def test_skill_commands_quote_every_path():
     assert unquoted_paths("`ffplay <file>`\n```sh\nrender \\\n    -o assets/theme.ogg\n```\n") == [
         "assets/theme.ogg",
