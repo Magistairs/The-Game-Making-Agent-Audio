@@ -40,9 +40,6 @@
       "effort": "medium",
       "maxTurns": 150
     },
-    "reviewer": {
-      "effort": "medium"
-    },
     "security": {
       "model": "sonnet",
       "effort": "medium"
