@@ -1,6 +1,6 @@
 ---
 name: sfx-plinkfx
-description: Use when making a synthesised sound effect such as a UI click, hit, coin or jump. Render a plinkfx sound or recipe to WAV and OGG, measure it and record its CC0 licence. No API key.
+description: Use when making a synthesised sound effect such as a UI click, hit, coin or jump. Render a plinkfx sound or recipe to WAV and OGG, measure it and record it in the project. No API key.
 ---
 
 # Sound effects through plinkfx

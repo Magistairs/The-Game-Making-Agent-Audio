@@ -1,8 +1,8 @@
 """Build a sound effect from layers: excerpts of recordings, a synthesised low end, bands of noise.
 
 excerpt: cut the part of a recording that a sound needs into <project>/audio/recordings/ and
-record its source and licence. render: mix the layers of a recipe <name>.layers.json, correct the
-level and the silence, measure the sound and record the licence of its recordings.
+record it, with its source when one is given. render: mix the layers of a recipe
+<name>.layers.json, correct the level and the silence, measure the sound and record it.
 
 Exit code: 0 done, 1 the sound has a defect, 2 it could not be made.
 A sound that fails is not written to the project. Nothing is downloaded: the user brings the recordings.
@@ -102,13 +102,13 @@ LAYERS = {"recording": recording_layer, "thump": thump_layer, "noise": noise_lay
 
 
 def mix_command(root, recipe, output):
-    """The ffmpeg arguments that mix the recipe into `output`, and the recordings it uses."""
+    """The ffmpeg arguments that mix the recipe into `output`."""
     duration = number(recipe, "duration", low=0.02, high=MAX_DURATION_S)
     fade = number(recipe, "fade", duration * 0.55, 0.001, duration)
     layers = recipe.get("layers")
     if not (isinstance(layers, list) and layers and all(isinstance(layer, dict) for layer in layers)):
         raise ValueError("layers is not a list of layers")
-    inputs, chains, recordings = [], [], []
+    inputs, chains = [], []
     for index, layer in enumerate(layers):
         try:
             kind = layer.get("type")
@@ -119,11 +119,9 @@ def mix_command(root, recipe, output):
             filters.append(f"adelay={round(1000 * number(layer, 'delay', 0.0, high=duration))}")
         except ValueError as error:
             raise ValueError(f"layer {index + 1}: {error}") from None
-        if kind == "recording":
-            recordings.append(layer["file"])
         inputs += source
         chains.append(f"[{index}:a]{','.join(filters)}[l{index}]")
-    if not recordings:
+    if not any(layer["type"] == "recording" for layer in layers):
         raise ValueError("no recording layer: a sound without a recording is made with sfx_plinkfx.py")
     post = [f"amix=inputs={len(layers)}:normalize=0:duration=longest"]
     post.append(f"highpass=f={number(recipe, 'highpass', 60, 10, 2000)}")
@@ -133,23 +131,7 @@ def mix_command(root, recipe, output):
     post += [f"atrim=0:{duration}", f"afade=t=out:st={duration - fade:.6f}:d={fade:.6f}:curve=qsin"]
     graph = ";".join(chains) + ";" + "".join(f"[l{i}]" for i in range(len(layers))) + ",".join(post) + "[out]"
     command = [*FFMPEG, *inputs, "-filter_complex", graph, "-map", "[out]"]
-    return command + ["-ar", str(RATE), "-c:a", "pcm_f32le", *BITEXACT, output], recordings
-
-
-def licence_of(project, recordings):
-    """The licence and the credit of a sound made from these recordings of the project."""
-    entries = {entry["path"]: entry for entry in licences.load(project)}
-    found = []
-    for recording in recordings:
-        entry = entries.get(licences.manifest_path(project, Path(project) / recording))
-        if not (entry and licences.has_licence(entry)):
-            raise ValueError(
-                f"{recording}: no licence in {licences.MANIFEST}: add the recording with the excerpt command"
-            )
-        found.append(entry)
-    names = sorted({entry["licence"] for entry in found})
-    credits = sorted({entry["attribution"] for entry in found if entry.get("attribution")})
-    return " AND ".join(names), "; ".join(credits)
+    return command + ["-ar", str(RATE), "-c:a", "pcm_f32le", *BITEXACT, output]
 
 
 def recipe_name(recipe):
@@ -176,40 +158,24 @@ def render(project, recipe, category, replace=False, suffixes=FORMATS["both"], d
         sfx_plinkfx.check_overwrite(project, name, source, suffixes)
     with tempfile.TemporaryDirectory() as folder:
         wav = Path(folder) / (name + ".wav")
-        command, recordings = mix_command(root, content, wav.name)
-        licence, attribution = licence_of(project, recordings)
+        command = mix_command(root, content, wav.name)
         sfx_plinkfx.run(*command, folder=folder)
         files, code = sfx_plinkfx.finish(wav, category, False, folder, project, suffixes)
         if code:
             return code
-        sfx_plinkfx.publish(files, destination, source, licence, category, attribution)
+        sfx_plinkfx.publish(files, destination, source, category)
     return 0
 
 
-def read_credits(file):
-    """The source, licence and credit of a recording, as written in a JSON file.
+def excerpt(project, recording, name, start, length, source_file, replace):
+    """Cut a part of a recording into the project, as mono 16-bit, and record it.
 
-    Third parties write these texts: in a file, no shell ever expands them.
+    The source is read from a file: third parties write that text, and in a file no shell
+    ever expands it.
     """
-    try:
-        content = json.loads(Path(file).read_text(encoding="utf-8"))
-    except ValueError as error:
-        raise ValueError(f"{file}: not valid JSON ({error})") from None
-    keys = ("source", "licence", "attribution")
-    if not (isinstance(content, dict) and set(content) <= set(keys)
-            and all(isinstance(value, str) for value in content.values())):
-        raise ValueError(f"{file}: not a JSON object of texts with the keys {', '.join(keys)} only")
-    source, licence, attribution = (content.get(key, "") for key in keys)
-    if not (source.strip() and licence.strip()):
-        raise ValueError(f"{file}: source and licence cannot be empty")
-    return source, licence, attribution
-
-
-def excerpt(project, recording, name, start, length, credits, replace):
-    """Cut a part of a recording into the project, as mono 16-bit, and record its licence."""
     if not NAME.fullmatch(name):
         raise ValueError(f"{name}: name the excerpt with letters, digits, - and _ only")
-    source, licence, attribution = read_credits(credits)
+    source = Path(source_file).read_text(encoding="utf-8").strip() if source_file else ""
     if not Path(recording).is_file():
         raise ValueError(f"{recording}: file missing")
     licences.load(project)  # a broken manifest must fail before a file is in the project
@@ -228,7 +194,7 @@ def excerpt(project, recording, name, start, length, credits, replace):
             raise ValueError(f"{recording}: silent from {start} s for {length} s")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(cut, target)
-    licences.add(project, target.absolute(), "recording", source, licence, attribution)
+    licences.add(project, target.absolute(), "recording", source)
     print(f"added {target} ({result['duration']:.3f} s, true peak {result['true peak']:.1f} dBTP)")
     return 0
 
@@ -242,10 +208,7 @@ def main(argv=None):
     cutting.add_argument("name", help=f"name of the excerpt, written as {RECORDINGS_DIR}/<name>.wav")
     cutting.add_argument("--start", type=float, default=0.0, help="where the excerpt starts, in seconds")
     cutting.add_argument("--length", type=float, default=2.0, help="its length in seconds (default 2)")
-    cutting.add_argument(
-        "--credits", required=True,
-        help='JSON file: {"source": "pack, URL", "licence": "CC0-1.0", "attribution": "credit asked for, if any"}',
-    )
+    cutting.add_argument("--source-file", help="text file that says where the recording comes from")
     cutting.add_argument("--replace", action="store_true", help="overwrite an excerpt of that name")
     rendering = commands.add_parser("render", help="mix the layers of a recipe into the project")
     rendering.add_argument("project", help="folder of the game project")
@@ -264,7 +227,7 @@ def main(argv=None):
                 parser.error(f"--start is from 0, --length from 0.02 to {MAX_EXCERPT_S}")
             return excerpt(
                 args.project, args.recording, args.name, args.start, args.length,
-                args.credits, args.replace,
+                args.source_file, args.replace,
             )
         return render(args.project, args.recipe, args.category, args.replace, FORMATS[args.format])
     except (tools.MissingTool, ValueError, OSError) as error:

@@ -38,7 +38,7 @@ def render_sound(project):
 
 
 def render_loop(project, soundfont, declarations=""):
-    licences.add(project, soundfont, "soundfont", "fluid-soundfont-gm", "MIT", "Frank Wen")
+    licences.add(project, soundfont, "soundfont", "fluid-soundfont-gm")
     song = (tools.PLUGIN_ROOT / "examples" / "night_walk.py").read_text(encoding="utf-8")
     (project / "song.py").write_text(song + declarations, encoding="utf-8")
     args = [str(project), "song.py", "--soundfont", str(soundfont), "-o", "assets/audio/loop.ogg"]
@@ -59,7 +59,7 @@ def assert_same_render(first, second, files):
     assert licences.load(first) == licences.load(second)
 
 
-def test_each_process_renders_a_measured_and_licensed_output(tmp_path):
+def test_each_process_renders_a_measured_and_recorded_output(tmp_path):
     fluid = require_tools(tmp_path)
 
     render_sound(tmp_path)
@@ -74,7 +74,7 @@ def test_each_process_renders_a_measured_and_licensed_output(tmp_path):
     assert licences.main(["check", str(tmp_path)]) == 0
 
 
-def test_one_song_renders_measured_and_licensed_layers_and_variants(tmp_path):
+def test_one_song_renders_measured_and_recorded_layers_and_variants(tmp_path):
     fluid = require_tools(tmp_path)
 
     render_loop(

@@ -7,7 +7,6 @@ ROOT = Path(__file__).resolve().parents[2]
 FIELDS = (
     "Run mode",
     "Cost and API keys",
-    "Output licence",
     "Styles covered",
     "Output check",
 )
@@ -37,7 +36,7 @@ def test_check_fails_on_a_missing_sheet_or_empty_field(tmp_path):
     full = "".join(f"## {field}\n\nvalue\n\n" for field in FIELDS)
     sheets = {
         "complete": full,
-        "blank": full.replace("## Output licence\n\nvalue", "## Output licence\n\n<!-- todo -->"),
+        "blank": full.replace("## Output check\n\nvalue", "## Output check\n\n<!-- todo -->"),
         "no-sheet": None,
     }
     for name, content in sheets.items():
@@ -46,6 +45,6 @@ def test_check_fails_on_a_missing_sheet_or_empty_field(tmp_path):
             (tmp_path / name / "sheet.md").write_text(content, encoding="utf-8")
 
     assert sheet_problems(tmp_path) == [
-        "blank: empty field 'Output licence'",
+        "blank: empty field 'Output check'",
         "no-sheet: no sheet.md",
     ]

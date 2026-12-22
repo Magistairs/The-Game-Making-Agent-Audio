@@ -151,14 +151,12 @@ def rebuild(root, entry, check):
         if not check:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, target)
-            # As its script records it: a swapped SoundFont changes the licence too.
+            # As its script records it.
             licences.add(
                 root,
                 entry["path"],
                 entry["kind"],
                 entry["source"],
-                rendered["licence"],
-                rendered["attribution"],
                 entry.get("soundfonts", ()),
                 entry["category"],
                 rendered.get("loop", False),

@@ -18,7 +18,7 @@ def fake_render(monkeypatch, content=b"new"):
         file = destination / "assets" / "audio" / (stem + suffixes[0])
         file.parent.mkdir(parents=True)
         file.write_bytes(content)
-        licences.add(destination, file, "sfx", "as rendered", "CC0-1.0", category=category)
+        licences.add(destination, file, "sfx", "as rendered", category=category)
         return 0
 
     monkeypatch.setattr(sfx_plinkfx, "make", make)
@@ -30,7 +30,7 @@ def add_sound(project, name, source="plinkfx sound coin", category="ui", content
     file = project / "assets" / "audio" / name
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(content)
-    licences.add(project, file, "sfx", source, "CC0-1.0", category=category)
+    licences.add(project, file, "sfx", source, category=category)
     return file
 
 
@@ -54,20 +54,20 @@ def test_check_changes_nothing_and_a_run_replaces_the_changed_file(tmp_path, mon
     assert capsys.readouterr().out == "assets/audio/coin.ogg: same\n"
 
 
-def test_a_song_rendered_with_an_unlicensed_soundfont_is_not_skipped(tmp_path, monkeypatch, capsys):
+def test_a_song_is_rebuilt_with_its_soundfont(tmp_path, monkeypatch, capsys):
     import render_music
 
     (tmp_path / "song.py").write_text("", encoding="utf-8")
     file = "assets/audio/loop.ogg"
-    licences.add(tmp_path, "font.sf2", "soundfont", "", "")
-    licences.add(tmp_path, file, "music", "song.py", "", "", ["font.sf2"], "music", True)
+    licences.add(tmp_path, "font.sf2", "soundfont", "")
+    licences.add(tmp_path, file, "music", "song.py", ["font.sf2"], "music", True)
     seen = []
 
     def render(project, song, soundfont, output, destination):
         seen.append((song, soundfont, output))
         (destination / output).parent.mkdir(parents=True)
         (destination / output).write_bytes(b"new")
-        licences.add(destination, output, "music", song, "", "", [soundfont], "music", True)
+        licences.add(destination, output, "music", song, [soundfont], "music", True)
         return 0
 
     monkeypatch.setattr(render_music, "render", render)
@@ -83,9 +83,9 @@ def test_a_song_rendered_with_an_unlicensed_soundfont_is_not_skipped(tmp_path, m
 def test_a_loop_of_a_track_set_is_skipped(tmp_path, capsys):
     (tmp_path / "set.py").write_text("SET = {}", encoding="utf-8")
     (tmp_path / "font.sf2").touch()
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
+    licences.add(tmp_path, "font.sf2", "soundfont", "a package")
     file = "assets/audio/run-boss.ogg"
-    licences.add(tmp_path, file, "music", "set.py", "MIT", "", ["font.sf2"], "music", True)
+    licences.add(tmp_path, file, "music", "set.py", ["font.sf2"], "music", True)
 
     assert rebuild.main([str(tmp_path)]) == 0
 
@@ -97,7 +97,7 @@ def test_an_entry_missing_a_key_is_skipped_and_only_limits_the_run(tmp_path, mon
     add_sound(tmp_path, "coin-2.ogg", content=b"new")
     add_sound(tmp_path, "no-category.ogg", category=None)
     add_sound(tmp_path, "no-source.ogg", source="")
-    licences.add(tmp_path, "assets/audio/loop.ogg", "music", "song.py", "MIT", category="music")
+    licences.add(tmp_path, "assets/audio/loop.ogg", "music", "song.py", category="music")
 
     # Unchanged and skipped files only: nothing to report in the exit code.
     assert rebuild.main([str(tmp_path), "--check"]) == 0
