@@ -37,11 +37,11 @@ def render_sound(project):
     assert sfx_plinkfx.main([str(project), SOUND, "--category", "ui"]) == 0
 
 
-def render_loop(project, soundfont, declarations=""):
+def render_loop(project, soundfont, declarations="", output="assets/audio/loop.ogg", flags=()):
     audio_files.add(project, soundfont, "soundfont", "fluid-soundfont-gm")
     song = (tools.PLUGIN_ROOT / "examples" / "night_walk.py").read_text(encoding="utf-8")
     (project / "song.py").write_text(song + declarations, encoding="utf-8")
-    args = [str(project), "song.py", "--soundfont", str(soundfont), "-o", "assets/audio/loop.ogg"]
+    args = [str(project), "song.py", "--soundfont", str(soundfont), "-o", output, *flags]
     assert render_music.main(args) == 0
 
 

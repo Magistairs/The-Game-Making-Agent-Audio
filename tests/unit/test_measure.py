@@ -299,10 +299,13 @@ def test_each_channel_is_checked_on_its_own():
         pytest.param(sine(ON_TARGET, 2)[:-35], ["loop seam"], id="seam jump"),
     ],
 )
-def test_exit_code_and_failures(tmp_path, capsys, samples, failures):
+@pytest.mark.parametrize("flags", [["--loop"], []], ids=["loop", "piece"])
+def test_exit_code_and_failures(tmp_path, capsys, samples, failures, flags):
     path = write_wav(tmp_path / "a.wav", samples)
+    if not flags:  # a piece has no seam; all the other checks are the same
+        failures = [name for name in failures if name != "loop seam"]
 
-    code = measure.main([path, "--category", "music", "--loop"])
+    code = measure.main([path, "--category", "music", *flags])
 
     lines = capsys.readouterr().out.splitlines()
     failed = [line.removeprefix("FAIL ").split(":")[0] for line in lines if line.startswith("FAIL ")]
