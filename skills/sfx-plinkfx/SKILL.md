@@ -113,7 +113,7 @@ the shell expands the command first.
    (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and Windows):
 
    ```sh
-   node "${CLAUDE_PLUGIN_ROOT}/node_modules/plinkfx/dist/cli.js" show <sound>
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_plinkfx.py" --show <sound>
    ```
 
    Save the JSON as `audio/sfx/<recipe>.json` in the game project, change it, and render it
