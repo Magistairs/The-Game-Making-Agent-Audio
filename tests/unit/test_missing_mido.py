@@ -9,12 +9,14 @@ import pytest
 import direction
 import audio_files
 import lint_score
+import rebuild
 import render_music
 import score
 import tools
+from test_rebuild import add_sound, fake_render
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
-MUSIC_SCRIPTS = ["score.py", "render_music.py", "lint_score.py", "direction.py"]
+MUSIC_SCRIPTS = ["score.py", "render_music.py", "lint_score.py", "direction.py", "rebuild.py"]
 SONG = """
 SONG = {
     "tempo": 120,
@@ -96,3 +98,11 @@ def test_script_gives_the_install_line_of_mido_and_writes_nothing(project, capsy
     captured = capsys.readouterr()
     assert (captured.out, captured.err) == ("", line() + "\n")
     assert sorted(project.rglob("*")) == before
+
+
+def test_rebuild_renders_the_sounds_and_gives_the_install_line_for_a_song(project, monkeypatch, capsys):
+    fake_render(monkeypatch)
+    sound = add_sound(project, "coin.ogg")
+    audio_files.add(project, "assets/audio/loop.ogg", "music", "song.py", ["font.sf2"], "music", True)
+    assert (rebuild.main([str(project)]), sound.read_bytes()) == (1, b"new")
+    assert capsys.readouterr().out.splitlines()[1] == f"assets/audio/loop.ogg: skipped: {line()}"
