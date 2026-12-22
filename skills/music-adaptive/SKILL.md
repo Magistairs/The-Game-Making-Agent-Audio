@@ -60,7 +60,7 @@ command: stop and ask the user to rename the file.
 4. **Fix a failed check** (exit 1: nothing at all is written or recorded) as in step 6 of
    `tgma-audio:music-soundfont`. A silent layer needs notes or a different grouping.
 5. **Hand over** the full loop, each layer and each variant as in step 7 of
-   `tgma-audio:music-soundfont`. Give absolute Markdown links and offer to play the files.
+   `tgma-audio:music-soundfont` (links, M4A copies to send, the preview below included).
    Never give a verdict on the sound. The render prints no measured values for a layer that
    passes. Ask the user to listen to the layers alone and together, and to each variant.
 

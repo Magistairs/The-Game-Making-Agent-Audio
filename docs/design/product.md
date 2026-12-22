@@ -256,14 +256,18 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   repeats fast is judged at that cadence. It plays at a constant volume. `--music <file>` adds
   one game music track that loops under the sounds, off when the page opens, with a volume
   control; `sfx-plinkfx` adds it only when the user asks to hear the sounds over the game's mix.
+  The skills give it the WAV files, or M4A copies when there is only an OGG.
   The page is written outside the game's assets, never judges a sound (anti-pillar 1) and is not
   a playback engine for the game (anti-pillar 2). `sfx-plinkfx` and `sfx-layers` call it, and send
   the page in the conversation when a tool of the session can; the README lists it.
 - **Setup** (`skills/setup`, `scripts/setup_check.py`): see *First use*.
 - **Hand-over** (every process skill): each output OGG is given as a Markdown link to its
-  absolute `file://` path (a bare URL is often not clickable in a terminal) and, in an
-  interactive session, the skill (except `sfx-layers`) offers to play it with `ffplay`, never
-  giving a verdict.
+  absolute `file://` path (a bare URL is often not clickable in a terminal). When a tool of the
+  session can send files, the skill also sends an M4A copy made in a temporary folder, since some
+  phones cannot read OGG; the copy is for listening only, and a loop's seam is judged on the OGG,
+  because AAC can add a short gap there. Otherwise, in an interactive session, the skill (except
+  `sfx-layers`) offers to play the file with `ffplay`. It never plays a sound unasked, since the
+  user may be away from the machine, and never gives a verdict.
   To compare several sounds, or a new sound with the game's current one, `sfx-plinkfx` and
   `sfx-layers` build a listening page (above). With a current sound, `sfx-plinkfx` reports each
   candidate's difference in maximum momentary loudness (in true peak under 0.4 s in `ui` and

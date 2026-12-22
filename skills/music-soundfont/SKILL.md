@@ -132,8 +132,12 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    - `loop seam`: make the last bar lead into the first.
 7. **Hand over** the file. You cannot hear it: never say it sounds good. Give it as a Markdown link
    to its absolute path (`[theme.ogg](file:///abs/path/theme.ogg)`; a bare URL is often not
-   clickable in a terminal) and, in an interactive session, offer to play it
-   (`ffplay -nodisp -autoexit -loop 2 "<file>"` to hear the seam). Report the measured values,
+   clickable in a terminal). When a tool of the session can send files, send it too, as an M4A
+   copy made in a temporary folder, since some phones cannot read OGG:
+   `ffmpeg -nostdin -i "<file>" -c:a aac -b:a 192k "<copy>.m4a"`. The copy is for listening only:
+   AAC can add a short gap at the loop point, so say that the seam is judged on the OGG. Otherwise,
+   in an interactive session, offer to play it (`ffplay -nodisp -autoexit -loop 2 "<file>"` to hear
+   the seam), and never play it unasked: the user may be away from the machine. Report the measured values,
    the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
    check), what to listen for (loop point, balance, placement), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
