@@ -121,7 +121,7 @@ def measured(path, entry):
         return "missing"
     loop = bool(entry.get("loop"))
     try:
-        result, _ = measure.measure(path, loop, measure.load_targets())
+        result, _ = measure.measure(path, loop, measure.load_targets(), category=entry["category"])
     except (tools.MissingTool, ValueError):
         return "unreadable"
     values = []
