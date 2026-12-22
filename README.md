@@ -152,8 +152,8 @@ Open Claude Code in your game project and ask, in your own words:
    recipe of your project in `audio/sfx/` and changes it from what you hear.
 3. **"Make a short calm music loop for the village."** The `music-soundfont` skill first agrees
    the music style with you and records it in `audio/audio-direction.json` (defaults per style),
-   lets you choose each track's genre, SoundFont, instruments, tempo and melody (each can be
-   skipped), then writes the song as a Python file and renders a measured OGG loop.
+   lets you choose each track's genre, SoundFont, instruments, tempo and melody (typed, or read
+   from a picture of a rough score and confirmed by you; each can be skipped), then writes the song as a Python file and renders a measured OGG loop.
 
 Then listen to both, and ask for changes: the song is code, so "slower", "add a flute" or
 "a darker variant for the night" are cheap edits.

@@ -384,10 +384,28 @@ def render_set(project, source, declared, soundfont, entry, output, destination)
     return 0
 
 
-def render(project, song, soundfont, output, destination=None):
+def render_preview(midi, soundfont, output):
+    """Write a melody alone, once through with its ring: not a loop, not checked, not recorded."""
+    if len(midi.tracks) != 1:
+        raise ValueError("a preview takes a song with one instrument, the melody alone")
+    targets = measure.load_targets()
+    with tempfile.TemporaryDirectory() as temporary:
+        folder = Path(temporary)
+        [stem] = render_stems(midi, soundfont, folder)
+        loudness = measure.measure(stem, False, targets)[0]["integrated loudness"]
+        target = targets["categories"]["music"]["loudness_lufs"]
+        ogg = folder / "preview.ogg"
+        encode(stem, 0 if loudness is None else target - loudness, ogg, OGG_QUALITY)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(ogg, output)
+    return 0
+
+
+def render(project, song, soundfont, output, destination=None, preview=False):
     """Write the loop, its layers, its variants and their licence entries if all of them pass.
 
     A file that defines SET is a track set: see render_set.
+    With `preview`, only the melody is written, with no licence entry: see render_preview.
     With `destination`, they go to that folder instead of the project.
     Return the exit code of the measurement.
     """
@@ -398,7 +416,7 @@ def render(project, song, soundfont, output, destination=None):
     if not soundfont.is_file():
         raise ValueError(f"{soundfont}: no such SoundFont")
     module, gains, pans, layers, options = load_file(project, song)
-    if "SET" in module:
+    if "SET" in module and not preview:
         if not output.lower().endswith(".json"):
             raise TrackSet(f"{song}: a track set: the output is its manifest, a .json file")
         return render_set(project, song, module["SET"], soundfont, entry, output, destination)
@@ -406,6 +424,8 @@ def render(project, song, soundfont, output, destination=None):
     midi = score_midi(module, song, song)
     if not output.lower().endswith(".ogg"):
         raise ValueError(f"{output}: the output of a song must be an .ogg file")
+    if preview:
+        return render_preview(midi, soundfont, destination / output)
     variants = {
         name: score_midi(module, song, f"{song}: variant {name}", **chosen)
         for name, chosen in options.items()
@@ -484,13 +504,17 @@ def main(argv=None):
         "-o", "--output", required=True,
         help=f"OGG file to write, or the .json manifest of a track set; {relative}",
     )
+    parser.add_argument(
+        "--preview", action="store_true",
+        help="write a one-instrument melody alone, once through: no loop checks, no licence entry",
+    )
     args = parser.parse_args(argv)
     if not args.output.lower().endswith((".ogg", ".json")):
         parser.error("the output must be an .ogg file, or a .json file for a track set")
 
     project = Path(args.project).resolve()
     try:
-        return render(project, args.song, args.soundfont, args.output)
+        return render(project, args.song, args.soundfont, args.output, preview=args.preview)
     except (tools.MissingTool, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
