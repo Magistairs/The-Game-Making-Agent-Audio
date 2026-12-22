@@ -1,8 +1,8 @@
 # Reading `measure.py --describe`
 
-`python3 scripts/measure.py <file> --category ui|impact --describe` prints these values after
+`python3 scripts/measure.py <file> --category ui|repeated|impact --describe` prints these values after
 the usual lines. They describe a sound effect of 10 s at most. They do not change the exit
-code, and they have no target.
+code, and they have no target. `sfx_plinkfx.py` prints them for each sound it renders.
 
 | Line | What is measured | What it means for the listener |
 |---|---|---|

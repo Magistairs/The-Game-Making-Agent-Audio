@@ -29,11 +29,16 @@ the shell expands the command first.
 2. Render it into the game project (`python` instead of `python3` on Windows):
 
    ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_plinkfx.py" "<project folder>" "<name>" --category ui|impact
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_plinkfx.py" "<project folder>" "<name>" --category ui|repeated|impact
    ```
 
-   `--category` picks the loudness target: `ui` for interface sounds and quiet feedback,
-   `impact` for louder gameplay events. It writes `assets/audio/<name>.wav` and `.ogg` and
+   `--category` picks the loudness target: `ui` (-20 LUFS) for interface sounds and quiet
+   feedback, `repeated` (-24 LUFS) for a gameplay sound that plays many times in a row (shots,
+   hits, footsteps) and must stay behind, `impact` (-16 LUFS) for a loud event that is rare.
+   Under 0.4 s a sound has no loudness in `ui` and `impact` and keeps the level of its render.
+   `repeated` levels it too: it measures a short one-shot with silence added after it (the file
+   itself is not padded), because shots, hits and steps are mostly that short and would otherwise
+   stay far louder than wanted. It writes `assets/audio/<name>.wav` and `.ogg` and
    their entries in `audio-licences.json`. A loop sound also gets its seam checked.
    When the game is a web game that loads OGG, pass `--format ogg` so that only the OGG is written.
 
@@ -45,6 +50,12 @@ the shell expands the command first.
    (maximum momentary loudness, integrated for a loop), held 0.5 dB under the true peak
    limit, then (except for loops) a cut of leading or trailing silence beyond the limit,
    with a short fade. It prints the gain and the cut: tell the user.
+
+   After the measurements of each sound it prints its shape: `attack`, `ring`, `centre` and
+   the share of the energy in three bands (`${CLAUDE_PLUGIN_ROOT}/docs/describe.md`). They
+   never fail a sound. Read them against the request before you hand the sound over, and give
+   them to the user in one plain line: a sound asked "low and heavy" whose `centre` is at
+   2000 Hz with a fifth of its energy from 4000 Hz up is not what was asked, whatever its name.
 
 3. Exit code 1 means a measurement still failed after the correction (`FAIL` lines, for
    example a loudness target the peak limit does not let the sound reach): nothing was written
@@ -80,24 +91,26 @@ the shell expands the command first.
 
    With a current sound, measure it and each candidate with the category of step 2, and report for
    each candidate the difference in `max momentary loudness`, in LU (candidate minus current).
-   Under 0.4 s a sound has no loudness (`n/a`): say so, and report the difference in
-   `true peak`, in dB, named as a peak and not as loudness. `FAIL` lines on the current sound
+   Under 0.4 s a sound has no loudness in `ui` and `impact` (`n/a`): say so, and report the
+   difference in `true peak`, in dB, named as a peak and not as loudness. Add `--describe` and
+   report also, for each candidate, its `centre` and its high band against the current sound. `FAIL` lines on the current sound
    do not stop the comparison.
 
    ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/measure.py" "<file>" --category ui|impact
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/measure.py" "<file>" --category ui|repeated|impact
    ```
 
    **A sound that repeats fast** (automatic fire, footsteps, ticks) is judged at its fastest
    cadence from the first round: a sound that pleases alone can tire when it repeats. Tell the
    user to press "Speed up" and to choose only once the page says "the fastest". Offer short,
-   quiet candidates first, and suggest for the game's code, as a starting point, at most 3 plays
+   quiet and dark candidates first (`--category repeated`, a small high band), and suggest for the game's code, as a starting point, at most 3 plays
    per second (then `--fastest 0.33`) and a volume that falls as the cadence rises. The page
    plays at a constant volume.
 
-5. When no catalogue sound fits, make a recipe of the project. Start from the closest catalogue
-   sound, `<sound>`: print it (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and
-   Windows):
+5. When no catalogue sound fits, make a recipe of the project. For a shot or a dry hit that
+   repeats, start from `${CLAUDE_PLUGIN_ROOT}/examples/sfx/shotgun-low.json`, a recipe kept
+   after listening. Otherwise start from the closest catalogue sound, `<sound>`: print it
+   (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and Windows):
 
    ```sh
    node "${CLAUDE_PLUGIN_ROOT}/node_modules/plinkfx/dist/cli.js" show <sound>
@@ -110,8 +123,20 @@ the shell expands the command first.
    replace one.
 
    ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_plinkfx.py" "<project folder>" "audio/sfx/<recipe>.json" --category ui|impact
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_plinkfx.py" "<project folder>" "audio/sfx/<recipe>.json" --category ui|repeated|impact
    ```
+
+   Before you change a value, read [recipes.md](recipes.md): what each field does, the job of
+   each layer, and which change answers a remark such as "too high", "no weight" or "too dry".
+   When the user already chose a sound for this event, shape the recipe on its measures
+   first. Otherwise change one thing per candidate. Check on the printed shape that the
+   change went the way asked before the user listens.
 
    Ask the user to listen (step 4), change the recipe from what they say, and render again
    after each round. The recipe is the source of the sound: keep it committed.
+
+   A recipe that has the measures of the chosen sound can still be heard as worse: on a far
+   shot and an explosion of one game, the owner preferred a mix of recordings to a recipe with
+   the same bands, `ring` and `centre`. When the user still finds a shot, an explosion or a
+   heavy impact artificial after two rounds, offer the `sfx-layers` process, which builds the
+   sound from recordings that the user brings.

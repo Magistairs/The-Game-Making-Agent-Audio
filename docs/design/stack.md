@@ -89,7 +89,7 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
   sound with ffmpeg.
 - plinkfx levels its sounds on its own momentary loudness targets and keeps quiet reverb
   tails: `sfx_plinkfx.py` corrects gain and silence before `measure.py`.
-- One-shot `ui` and `impact` sounds are levelled on their maximum momentary loudness (BS.1770,
+- One-shot `ui`, `repeated` and `impact` sounds are levelled on their maximum momentary loudness (BS.1770,
   400 ms window; integrated loudness mostly measures the decay of a short hit), `music` and
   loops on integrated loudness. Nothing limits or compresses, so a very short transient
   (`step-metal` as `impact`) can still be held by the true peak limit under its target.

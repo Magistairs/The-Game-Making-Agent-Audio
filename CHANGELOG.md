@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [v0.5.0] - 2026-12-21
+## [v0.5.0] - 2026-12-22
 
 The plugin is still a work in progress: expect changes.
 
@@ -16,10 +16,24 @@ The plugin is still a work in progress: expect changes.
   instrument in the centre, as before.
 - **Added:** `measure.py --category music` reports how wide the stereo image is (`side under mid`).
   It is information, never a failed check.
+- **Added:** the song lint reports a melody that stays high (`high register`) and drums that rest
+  for more than 2 bars (`silent drums`). `music-soundfont` and `music-adaptive` run the lint
+  before a render.
+- **Changed:** in an interactive session, `music-adaptive` renders one track of a set for you to
+  hear before it writes the others, and gives each track its own melody.
 - **Changed:** the example rock action loop is rendered again with its guitar and lead placed apart.
+- **Changed:** seven example loops (synthwave, darksynth sci-fi, lo-fi ambient) are rendered again
+  with their melody one octave down.
 
 ### Sound effects
 
+- **Added:** the `sfx-layers` process, for gunshots, explosions and heavy impacts: it mixes
+  excerpts of recordings you bring, a synthesised low end and bands of noise from a recipe, and
+  records the licences of the recordings.
+- **Added:** the `repeated` category, for a sound that plays many times in a row. It is quieter
+  than `impact` and `ui`, and levels sounds shorter than 0.4 s too.
+- **Added:** `sfx-plinkfx` prints the shape of each render (attack, ring time, spectral centre,
+  bands), has a method to change a recipe from your remarks, and comes with a shotgun recipe.
 - **Added:** the listening page can play a track of the game's music under the compared sounds
   (`--music`). The music is off when the page opens, and has its own volume.
 - **Changed:** `sfx-plinkfx` searches one category of the catalogue instead of listing all of it.

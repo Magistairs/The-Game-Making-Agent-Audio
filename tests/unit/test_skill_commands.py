@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SKILLS = ("music-soundfont", "music-adaptive", "sfx-plinkfx")
+SKILLS = ("music-soundfont", "music-adaptive", "sfx-plinkfx", "sfx-layers")
 # A placeholder (but <sound>, a catalogue name), a path with a folder or a file name.
 PATH = re.compile(r"<(?!sound>)[^>]*>|\S*/\S*|\S+\.(?:py|json|ogg|wav)\b")
 
