@@ -1,7 +1,9 @@
-"""Render a song module to an OGG loop: one FluidSynth stem per instrument, mixed by ffmpeg.
+"""Render a song module to an OGG loop or piece: one FluidSynth stem per instrument, mixed by ffmpeg.
 
 A song with LAYERS also gives one loop per layer, <output name>-<layer>.ogg, and one with
 VARIANTS one loop per variant, <output name>-<variant>.ogg.
+
+With --piece the song is not a loop: it plays once, to the end of what rings after its last note.
 
 A file that defines SET instead of SONG is a track set, for a game that switches tracks on a bar
 line: -o names its JSON manifest, and each track gives the loop <output name>-<track>.ogg.
@@ -38,6 +40,12 @@ SAMPLE_RATE = 48000
 # Rendered after the end of the song, then mixed back onto its start: what still rings at the
 # end of the loop is heard at the next turn, and the seam does not click.
 TAIL_SECONDS = 3
+# The same for a piece, which keeps its tail: long enough for nearly any release to die away. What
+# still rings then is faded out over the last seconds, and the silence after the sound is cut.
+PIECE_TAIL_SECONDS = 30
+PIECE_FADE_SECONDS = 5
+# Kept after the last sound of a piece, faded to zero: under the trailing silence limit of music.
+PIECE_END_SECONDS = 0.25
 OGG_QUALITY = 5
 # For a song with layers, loop and layers alike: the layers only sum to the loop as closely as
 # Vorbis keeps each of them, so it gets its highest quality (files about 3 times larger).
@@ -86,11 +94,11 @@ def find_soundfont(project, soundfont):
     return soundfont
 
 
-def render_stems(midi, soundfont, folder):
+def render_stems(midi, soundfont, folder, tail_seconds=TAIL_SECONDS):
     """Render each instrument track of the song to its own WAV file, and return the files."""
     conductor = [m for m in midi.tracks[0] if m.type in ("set_tempo", "key_signature")]
     tempo = next(m.tempo for m in conductor if m.type == "set_tempo")
-    tail = round(mido.second2tick(TAIL_SECONDS, midi.ticks_per_beat, tempo))
+    tail = round(mido.second2tick(tail_seconds, midi.ticks_per_beat, tempo))
     fluidsynth = tools.require("fluidsynth")
     commands, stems = [], []
     for number, track in enumerate(midi.tracks):
@@ -120,8 +128,11 @@ def balance(position):
     return f",pan=stereo|c0={min(1, 1 - position):g}*c0|c1={min(1, 1 + position):g}*c1"
 
 
-def mix(stems, gains, positions, samples, output):
-    """Sum the stems with their gain in dB and position, cut at the loop length, wrap the tail."""
+def mix(stems, gains, positions, samples, output, piece=False):
+    """Sum the stems with their gain in dB and position, cut at the loop length, wrap the tail.
+
+    A piece keeps its tail after its last sample instead.
+    """
     command = [tools.require("ffmpeg"), "-nostdin", "-v", "error"]
     for stem in stems:
         command += ["-i", str(stem)]
@@ -131,19 +142,33 @@ def mix(stems, gains, positions, samples, output):
         for i, (gain, position) in enumerate(zip(gains, positions))
     ]
     inputs = "".join(f"[s{i}]" for i in range(len(stems)))
-    graph += [
-        f"{inputs}amix=inputs={len(stems)}:duration=longest:normalize=0,asplit[a][b]",
-        f"[a]atrim=end_sample={samples}[head]",
-        f"[b]atrim=start_sample={samples},asetpts=PTS-STARTPTS[tail]",
-        "[head][tail]amix=inputs=2:duration=first:normalize=0[out]",
-    ]
+    total = f"{inputs}amix=inputs={len(stems)}:duration=longest:normalize=0"
+    if piece:
+        end, fade = samples + PIECE_TAIL_SECONDS * SAMPLE_RATE, PIECE_FADE_SECONDS * SAMPLE_RATE
+        graph.append(f"{total},atrim=end_sample={end},afade=t=out:ss={end - fade}:ns={fade}[out]")
+    else:
+        graph += [
+            f"{total},asplit[a][b]",
+            f"[a]atrim=end_sample={samples}[head]",
+            f"[b]atrim=start_sample={samples},asetpts=PTS-STARTPTS[tail]",
+            "[head][tail]amix=inputs=2:duration=first:normalize=0[out]",
+        ]
     command += ["-filter_complex", ";".join(graph), "-map", "[out]", "-c:a", "pcm_f32le"]
     run(command + [str(output)])
 
 
-def encode(source, gain, output, quality):
+def cut_final_silence(threshold_dbfs):
+    """The ffmpeg filter that ends a piece just after its last sound: the start of it reversed."""
+    return (
+        f",areverse,silenceremove=start_periods=1:start_threshold={threshold_dbfs}dB"
+        f":start_silence={PIECE_END_SECONDS}:detection=peak:window=0"
+        f",afade=d={PIECE_END_SECONDS},areverse"
+    )
+
+
+def encode(source, gain, output, quality, ending=""):
     command = [tools.require("ffmpeg"), "-nostdin", "-v", "error", "-i", str(source)]
-    command += ["-af", f"volume={gain:.2f}dB", "-c:a", "libvorbis", "-q:a", str(quality)]
+    command += ["-af", f"volume={gain:.2f}dB{ending}", "-c:a", "libvorbis", "-q:a", str(quality)]
     # bitexact: no random stream serial number, so the same song gives the same file.
     run(command + ["-fflags", "+bitexact", "-flags:a", "+bitexact", str(output)])
 
@@ -173,27 +198,29 @@ def check_layers(layers, instruments):
         raise ValueError(f"LAYERS: instruments in no layer: {sorted(left_out)}")
 
 
-def render_loop(midi, soundfont, folder, gains, pans, targets, quality):
-    """Render the song to folder/loop.ogg, at the music loudness target.
+def render_loop(midi, soundfont, folder, gains, pans, targets, quality, piece=False):
+    """Render the song to folder/loop.ogg, at the music loudness target; a piece does not loop.
 
     Return that file and what a layer needs to sum back to it: the stems, their levels and
     positions, the length in samples and the overall gain.
     """
     samples = round(midi.length * SAMPLE_RATE)
-    stems = render_stems(midi, soundfont, folder)
+    tail = PIECE_TAIL_SECONDS if piece else TAIL_SECONDS
+    stems = render_stems(midi, soundfont, folder, tail)
     mixed, loop = folder / "mix.wav", folder / "loop.ogg"
     levels = [gains.get(track.name, 0) for track in midi.tracks]
     positions = [pans.get(track.name, 0) for track in midi.tracks]
-    mix(stems, levels, positions, samples, mixed)
+    mix(stems, levels, positions, samples, mixed, piece)
     loudness = measure.measure(mixed, False, targets)[0]["integrated loudness"]
     target = targets["categories"]["music"]["loudness_lufs"]
     volume = 0 if loudness is None else target - loudness
-    encode(mixed, volume, loop, quality)
+    ending = cut_final_silence(targets["silence_threshold_dbfs"]) if piece else ""
+    encode(mixed, volume, loop, quality, ending)
     return loop, stems, levels, positions, samples, volume
 
 
-class TrackSet(ValueError):
-    """A track set given where only a song can be rendered."""
+class AdaptiveMusic(ValueError):
+    """A track set, or a song with layers or variants, given where only one file can be rendered."""
 
 
 def load_file(project, file):
@@ -244,7 +271,7 @@ def check_pan(pans, instruments):
             raise ValueError(f"PAN: {name!r}: {position} is outside -1 (left) to 1 (right)")
 
 
-def record(project, destination, file, source, soundfont, category="music"):
+def record(project, destination, file, source, soundfont, category="music", loop=True):
     audio_files.add(
         destination,
         file,
@@ -252,7 +279,7 @@ def record(project, destination, file, source, soundfont, category="music"):
         audio_files.manifest_path(project, source),
         [soundfont],
         category=category,
-        loop=True,
+        loop=loop,
     )
 
 
@@ -379,10 +406,10 @@ def render_set(project, source, declared, soundfont, output, destination):
     return 0
 
 
-def render(project, song, soundfont, output, destination=None):
+def render(project, song, soundfont, output, destination=None, piece=False):
     """Write the loop, its layers, its variants and their manifest entries if all of them pass.
 
-    A file that defines SET is a track set: see render_set.
+    A file that defines SET is a track set: see render_set. A piece is a single file.
     With `destination`, they go to that folder instead of the project.
     Return the exit code of the measurement.
     """
@@ -393,9 +420,20 @@ def render(project, song, soundfont, output, destination=None):
     if not soundfont.is_file():
         raise ValueError(f"{soundfont}: no such SoundFont")
     module, gains, pans, layers, options = load_file(project, song)
+    if piece:
+        adaptive = [
+            name
+            for name, declared in (("SET", "SET" in module), ("LAYERS", layers), ("VARIANTS", options))
+            if declared
+        ]
+        if adaptive:
+            raise AdaptiveMusic(
+                f"{song}: defines {' and '.join(adaptive)}, which are loops: "
+                "--piece only renders a song without them"
+            )
     if "SET" in module:
         if not output.lower().endswith(".json"):
-            raise TrackSet(f"{song}: a track set: the output is its manifest, a .json file")
+            raise AdaptiveMusic(f"{song}: a track set: the output is its manifest, a .json file")
         return render_set(project, song, module["SET"], soundfont, output, destination)
 
     midi = score_midi(module, song, song)
@@ -420,9 +458,9 @@ def render(project, song, soundfont, output, destination=None):
         folder = Path(temporary)
         quality = LAYERED_OGG_QUALITY if layer_files else OGG_QUALITY
         loop, stems, levels, positions, samples, volume = render_loop(
-            midi, soundfont, folder, gains, pans, targets, quality
+            midi, soundfont, folder, gains, pans, targets, quality, piece
         )
-        code = measure.main([str(loop), "--category", "music", "--loop"])
+        code = measure.main([str(loop), "--category", "music"] + ([] if piece else ["--loop"]))
         if code:
             return code
         written = {output: loop}
@@ -457,7 +495,7 @@ def render(project, song, soundfont, output, destination=None):
     for file in written:
         # A layer is quieter than the mix by design: no category, so no loudness target.
         category = "music" if file == output else None
-        record(project, destination, file, song, soundfont, category)
+        record(project, destination, file, song, soundfont, category, loop=not piece)
     return 0
 
 
@@ -479,13 +517,17 @@ def main(argv=None):
         "-o", "--output", required=True,
         help=f"OGG file to write, or the .json manifest of a track set; {relative}",
     )
+    parser.add_argument(
+        "--piece", action="store_true",
+        help="the song has an ending and does not loop: keep what rings after its last note",
+    )
     args = parser.parse_args(argv)
     if not args.output.lower().endswith((".ogg", ".json")):
         parser.error("the output must be an .ogg file, or a .json file for a track set")
 
     project = Path(args.project).resolve()
     try:
-        return render(project, args.song, args.soundfont, args.output)
+        return render(project, args.song, args.soundfont, args.output, piece=args.piece)
     except (tools.MissingTool, ValueError) as error:
         print(error, file=sys.stderr)
         return 2

@@ -77,7 +77,7 @@ it. A process is a Claude Code skill plus scripts:
 |---|---|---|
 | `sfx-plinkfx` | sound effects synthesised by [plinkfx](https://github.com/maximilianfeix/plinkfx): interface, pickups, jumps, hits, explosions, magic... | ffmpeg, Node.js |
 | `sfx-layers` | sound effects that need the grain of a recording (gunshots, explosions, heavy impacts): excerpts of recordings you bring, mixed with a synthesised low end and bands of noise from a recipe | ffmpeg, your recordings |
-| `music-soundfont` | instrumental music loops: Claude writes the song as Python, which is rendered to MIDI, then to one stem per instrument through a SoundFont, then mixed | FluidSynth, ffmpeg, mido, a SoundFont |
+| `music-soundfont` | instrumental music, as a loop or as a piece with a beginning and an ending: Claude writes the song as Python, which is rendered to MIDI, then to one stem per instrument through a SoundFont, then mixed | FluidSynth, ffmpeg, mido, a SoundFont |
 | `music-adaptive` | from one song: the full loop, layers your game can stack or fade, and faster or transposed variants; or, from one song per track, a track set your game switches between on a bar line | same as `music-soundfont` |
 
 Another skill, `setup`, checks what is missing and tells you how to install it.
@@ -202,8 +202,8 @@ python3 scripts/sfx_layers.py render <project> <recipe.layers.json> --category u
 # Report faults of writing in a song before rendering it (docs/score-format.md)
 python3 scripts/lint_score.py <song.py>
 
-# Render a song to an OGG loop
-python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <loop.ogg>
+# Render a song to an OGG loop; --piece: it plays once, with an ending
+python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <file.ogg> [--piece]
 
 # Measure a file; fails on a technical defect (targets in scripts/measure_targets.json)
 python3 scripts/measure.py <file> --category ui|repeated|impact|music [--loop]
