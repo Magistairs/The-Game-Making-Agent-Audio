@@ -58,7 +58,9 @@ Then listen and say what is wrong: the song is code, so every change is one more
 
 From a plinkfx recipe of its own, CC0:
 [sword-clash.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/sword-clash.ogg),
-two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)).
+two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)), and
+[shotgun-low.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/shotgun-low.ogg),
+a low, short shot made to repeat ([recipe](examples/sfx/shotgun-low.json)).
 
 > **Status: early (0.4.0).** Three processes work: synthesised sound effects, SoundFont music
 > and adaptive music.
@@ -189,16 +191,16 @@ python3 scripts/sfx_plinkfx.py --list [category]
 
 # Render a plinkfx sound effect into <project>/assets/audio/: a catalogue name, or a recipe
 # .json file of the project (path relative to <project>)
-python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|impact [--variants 1-4]
+python3 scripts/sfx_plinkfx.py <project> <name or recipe.json> --category ui|repeated|impact [--variants 1-4]
 
 # Render a song to an OGG loop
 python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <loop.ogg>
 
 # Measure a file; fails on a technical defect (targets in scripts/measure_targets.json)
-python3 scripts/measure.py <file> --category ui|impact|music [--loop]
+python3 scripts/measure.py <file> --category ui|repeated|impact|music [--loop]
 # --describe adds the attack, ring time, spectral centre and band shares of a sound effect
 # (docs/describe.md)
-python3 scripts/measure.py <file> --category ui|impact --describe
+python3 scripts/measure.py <file> --category ui|repeated|impact --describe
 
 # Measure every sound of a project's manifest and name those that stand out in their category
 python3 scripts/measure.py --all <project>

@@ -253,6 +253,14 @@
       "source": "sfx/sword-clash.json",
       "licence": "CC0-1.0",
       "attribution": ""
+    },
+    {
+      "path": "shotgun-low.ogg",
+      "kind": "sfx",
+      "source": "sfx/shotgun-low.json",
+      "licence": "CC0-1.0",
+      "attribution": "",
+      "category": "repeated"
     }
   ]
 }
