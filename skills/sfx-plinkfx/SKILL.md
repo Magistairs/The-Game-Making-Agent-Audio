@@ -8,7 +8,9 @@ description: Use when making a synthesised sound effect such as a UI click, hit,
 Facts to choose this process: [sheet.md](sheet.md). It needs ffmpeg and the pinned plinkfx;
 if the script reports one missing, give the user the install line it prints and stop.
 
-**File names in commands.** If a file or folder name in a recipe or output path has a control
+**File names in commands.** This covers any file or folder name put in a command, input files
+included: recipes, output paths, the files of `--candidate`, `--current` and `--music`, and those
+given to `ffmpeg` or `measure.py` (a sound pack's author chose their names). If one has a control
 character, newline included, or one of ``$ ` " \ ; & | < > ( )``, never put it in a shell
 command: stop and ask the user to rename the file. The script's own name check comes too late:
 the shell expands the command first.
