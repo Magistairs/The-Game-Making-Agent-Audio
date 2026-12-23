@@ -60,17 +60,19 @@ def test_reports_every_measure(tmp_path, capsys):
 def test_music_reports_how_far_the_side_is_under_the_mid(tmp_path, capsys):
     tone = sine(0.5, 1)
     path = tmp_path / "stereo.wav"
-    with wave.open(str(path), "wb") as out:
-        out.setnchannels(2)
-        out.setsampwidth(2)
-        out.setframerate(RATE)
-        # Left at full level, right at half: mid is 0.75 of the tone, side 0.25 (9.5 dB under).
-        frames = (round(v * 32767 * gain) for v in tone for gain in (1, 0.5))
-        out.writeframes(array.array("h", frames).tobytes())
+    warned = "14.0 dB (warning: close to mono, more than 12 dB under)"
+    # Left at full level, right at half: mid is 0.75 of the tone, side 0.25 (9.5 dB under).
+    for amplitude, right, expected in ((0.18, 0.5, "9.5 dB"), (0.15, 2 / 3, warned)):
+        with wave.open(str(path), "wb") as out:
+            out.setnchannels(2)
+            out.setsampwidth(2)
+            out.setframerate(RATE)
+            frames = (round(v * 32767 * gain) for v in sine(amplitude, 1) for gain in (1, right))
+            out.writeframes(array.array("h", frames).tobytes())
 
-    measure.main([str(path), "--category", "music"])
-    out = capsys.readouterr().out.splitlines()
-    assert dict(line.split(": ", 1) for line in out)["side under mid"] == "9.5 dB"
+        assert measure.main([str(path), "--category", "music"]) == 0  # a warning fails nothing
+        lines = capsys.readouterr().out.splitlines()
+        assert dict(line.split(": ", 1) for line in lines)["side under mid"] == expected
 
     mono = write_wav(tmp_path / "mono.wav", tone)
     measure.main([mono, "--category", "music"])

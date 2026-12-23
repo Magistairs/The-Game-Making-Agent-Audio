@@ -227,6 +227,18 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    absent: `PAN = {"guitar": -0.5, "lead": 0.4}`. Keep the bass, the kick (the drums) and the lead
    in the middle or close to it, and put parts that double each other apart, one on each side.
    Without `PAN` every instrument is in the centre and the track is close to mono.
+   **Give it space** with a `REVERB` dictionary ([format](../../docs/score-format.md#reverb)), unless
+   the style is dry (chiptune): `REVERB = {"send": {"lead": 0.5, "strings": 0.7, "bass": 0.05}, "size": 0.7}`.
+   Keep the bass and the kick (the drums) nearly dry, 0 to 0.1, since a wet low end gets muddy; send
+   the lead and the accompaniment more, and sustained parts (pads, strings, choir) the most. An
+   instrument left out is dry. If the render prints that an instrument still rings and the rest is
+   cut, change its program (the sound itself dies away too slowly) or lower `size`.
+
+   **Close to mono.** When the `side under mid` line of the render carries a warning, widen the track
+   and render again. `PAN` alone may not be enough: place the parts further apart (0.6 to 0.9 on each
+   side, not 0.3), write a second part that answers or doubles the first on the other side, raise the
+   `REVERB` sends and `size`, and lower a centred part that covers the rest with `MIX`. If you keep
+   the warning (the style or the brief wants it), name it in the hand-over with the reason.
 6. **Fix a failed check** (exit 1: nothing is written or recorded, so an older file of that name
    stays: look at the exit code before you hand over or reuse the file):
    - `true peak`: lower the gain of the loudest instrument, often the drums;
@@ -242,7 +254,7 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    in an interactive session, offer to play it (`ffplay -nodisp -autoexit -loop 2 "<file>"` to hear
    the seam; without `-loop 2` for a piece, which has none), and never play it unasked: the user may be away from the machine. Report the measured values,
    the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
-   check), what to listen for (balance, placement, and the loop point, or the build and the ending
+   check; with its warning and why you kept it, if it has one), what to listen for (balance, placement, and the loop point, or the build and the ending
    of a piece), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
    user or you), so that the user can ask for others. For a melody from a recording or a picture,
