@@ -104,6 +104,7 @@ def test_the_guide_compares_the_lead_with_one_file_per_instrument_outside_the_pr
     [line] = [l for l in text.splitlines() if "render_music.py" in l]
     balance, outside = tmp_path / "balance.py", tmp_path / "temporary"
     outside.mkdir()
+    (tmp_path / "song.py").write_text(SONG + REVERB, encoding="utf-8")
     song = (tmp_path / "song.py").as_posix()
     balance.write_text(code.replace("<absolute path of the song file>", song), encoding="utf-8")
     values = {
@@ -118,6 +119,7 @@ def test_the_guide_compares_the_lead_with_one_file_per_instrument_outside_the_pr
 
     written = {file.name for file in outside.glob("*.ogg")}
     assert written == {"balance.ogg", "balance-lead.ogg", "balance-bass.ogg"}
+    assert sorted(reverbs(commands[0])) == sorted([WET, DRY])  # the levels of the mix, reverb included
     assert not (tmp_path / audio_files.MANIFEST).exists()
 
 

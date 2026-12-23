@@ -91,6 +91,7 @@ import runpy
 
 song = runpy.run_path("<absolute path of the song file>")
 SONG, MIX, PAN = song["SONG"], song.get("MIX", {}), song.get("PAN", {})
+REVERB = song.get("REVERB", {})
 LAYERS = {name: [name] for name in SONG["instruments"]}
 ```
 
