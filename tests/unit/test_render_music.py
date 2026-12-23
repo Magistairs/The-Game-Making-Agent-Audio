@@ -53,10 +53,22 @@ def commands(monkeypatch, tmp_path):
 
     monkeypatch.setattr(render_music.tools, "require", lambda name: name)
     monkeypatch.setattr(render_music.subprocess, "run", run)
-    monkeypatch.setattr(
-        render_music.measure, "measure", lambda *a: ({"integrated loudness": -30.0}, False)
-    )
+    levels = {"integrated loudness": -30.0, "sample peak": -math.inf}
+    monkeypatch.setattr(render_music.measure, "measure", lambda *a: (levels, False))
     return ran, rendered
+
+
+REVERB = 'REVERB = {"send": {"lead": 0.5}, "size": 0.9}\n'
+
+
+def reverbs(ran):
+    """The -o settings of each FluidSynth command."""
+    stems = [c for c in ran if c[0] == "fluidsynth"]
+    return [[c[i + 1] for i, a in enumerate(c) if a == "-o"] for c in stems]
+
+
+WET = ["synth.reverb.room-size=0.900000", "synth.reverb.level=0.900000", "synth.reverb.width=1.000000"]
+DRY = ["synth.reverb.active=0"]
 
 
 def test_the_skill_preview_is_written_outside_the_assets_and_not_recorded(
@@ -124,6 +136,7 @@ def test_commands_and_outputs(monkeypatch, tmp_path, commands, measured):
     wavs = sorted(c[3] for c in stems)  # the stems run in parallel: any order
     assert len(set(wavs)) == 2 and all(w.endswith(".wav") for w in wavs)
     assert [c[c.index("-O") + 1] for c in stems] == ["float"] * 2
+    assert not [c for c in stems if "-o" in c]  # no REVERB: FluidSynth's own settings
     assert [c[-2] for c in stems] == [str(tmp_path / "font.sf2")] * 2
     assert [mix[i + 1] for i, a in enumerate(mix) if a == "-i"] == wavs
     graph = mix[mix.index("-filter_complex") + 1]
@@ -132,10 +145,10 @@ def test_commands_and_outputs(monkeypatch, tmp_path, commands, measured):
     assert graph.split(";") == [
         "[0:a]aformat=sample_fmts=flt,volume=0dB[s0]",
         "[1:a]aformat=sample_fmts=flt,volume=-6dB[s1]",
-        "[s0][s1]amix=inputs=2:duration=longest:normalize=0,asplit[a][b]",
+        "[s0][s1]amix=inputs=2:duration=longest:normalize=0,asplit=2[a][b1]",
         "[a]atrim=end_sample=96000[head]",
-        "[b]atrim=start_sample=96000,asetpts=PTS-STARTPTS[tail]",
-        "[head][tail]amix=inputs=2:duration=first:normalize=0[out]",
+        "[b1]atrim=start_sample=96000,asetpts=PTS-STARTPTS[tail1]",
+        "[head][tail1]amix=inputs=2:duration=first:normalize=0[out]",
     ]
     assert encode[encode.index("-c:a") + 1] == "libvorbis"
     assert encode[encode.index("-af") + 1] == "volume=12.00dB"  # -30 LUFS to the target of -18
@@ -325,6 +338,46 @@ def test_the_layers_sum_back_to_the_full_loop(monkeypatch, tmp_path):
     assert right / left == pytest.approx(1 / 0.6, rel=0.05)
 
 
+def test_a_long_reverb_is_wrapped_over_every_turn_and_a_cut_one_is_named(
+    monkeypatch, tmp_path, capsys
+):
+    """Real ffmpeg; FluidSynth is faked by tones that sound late in the tail of a 2 s loop."""
+    song = LAYERED + 'REVERB = {"send": {"lead": 1, "bass": 1}, "size": 1}\n'
+    (tmp_path / "song.py").write_text(song, encoding="utf-8")
+    (tmp_path / "font.sf2").touch()
+    real_run, real_require = render_music.run, tools.require
+    # Seconds: the lead is back in the second half of the loop, 3 turns later; the bass never stops.
+    sounding = {"lead": [(0, 0.5), (7, 8)], "bass": [(0, 60)], "drums": [(0, 1)]}
+
+    def run(command):
+        if command[0] != "fluidsynth":
+            return real_run(command)
+        midi = mido.MidiFile(command[-1])
+        spans = sounding[midi.tracks[1].name]
+        with wave.open(command[command.index("-F") + 1], "wb") as out:
+            out.setnchannels(2)
+            out.setsampwidth(2)
+            out.setframerate(48000)
+            tone = [round(1000 * math.sin(2 * math.pi * i / 48)) for i in range(48)]
+            for second in range(0, round(midi.length * 2)):
+                on = any(start <= second / 2 < end for start, end in spans)
+                half = [v for v in tone for _ in "LR"] * 500 if on else [0] * 48000
+                out.writeframes(array.array("h", half).tobytes())
+
+    monkeypatch.setattr(render_music, "run", run)
+    monkeypatch.setattr(
+        tools, "require", lambda name: name if name == "fluidsynth" else real_require(name)
+    )
+
+    assert render_music.main([str(tmp_path), *ARGS]) == 0, capsys.readouterr().out
+
+    cut = [line for line in capsys.readouterr().out.splitlines() if line.startswith("REVERB")]
+    assert cut == ["REVERB: 'bass' still rings 30 s after the end of the loop: the rest is cut"]
+    lead = decode(tmp_path / "assets/audio/loop-lead.ogg")[1::2]
+    early, gap, late = (max(map(abs, lead[a:b])) for a, b in ((5000, 20000), (30000, 44000), (52000, 92000)))
+    assert late == pytest.approx(early, rel=0.1) and gap < early / 20
+
+
 @pytest.mark.parametrize(
     "decay, seconds",
     [
@@ -398,7 +451,7 @@ def test_each_variant_is_measured_as_its_own_loop_and_every_file_is_recorded(
     monkeypatch, tmp_path, commands
 ):
     audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
-    (tmp_path / "song.py").write_text(VARIED, encoding="utf-8")
+    (tmp_path / "song.py").write_text(VARIED + REVERB, encoding="utf-8")
     loops, layers, notes = [], [], []
     render_stems = render_music.render_stems
 
@@ -411,7 +464,7 @@ def test_each_variant_is_measured_as_its_own_loop_and_every_file_is_recorded(
             layers.append(Path(path).name)
             clean = {"true peak": -3.0, "leading silence": 0.0, "duration": 2.0}
             return clean | {"clipped runs": 0, "dc offset": 0.0}, False
-        return {"integrated loudness": -30.0}, False
+        return {"integrated loudness": -30.0, "sample peak": -math.inf}, False
 
     monkeypatch.setattr(render_music, "render_stems", spy)
     monkeypatch.setattr(render_music.measure, "measure", measured)
@@ -423,6 +476,7 @@ def test_each_variant_is_measured_as_its_own_loop_and_every_file_is_recorded(
     assert len(layers) == 2
     assert notes == [[72, 36, 36], [72, 36, 36], [69, 33, 36]]  # lead, bass, drums untouched
     ran, _ = commands
+    assert sorted(reverbs(ran)) == sorted([WET, DRY, DRY] * 3)  # the loop and each variant
     graphs = [c[c.index("-filter_complex") + 1] for c in ran if "-filter_complex" in c]
     assert "atrim=end_sample=76800" in graphs[-2]  # "fast": 2 s / 1.25, at 48 kHz
 
@@ -487,16 +541,25 @@ def test_refuses_layers_and_variants_it_cannot_write(tmp_path, capsys, commands,
 
 
 @pytest.mark.parametrize(
-    "pan, message",
+    "declaration, message",
     [
-        ('{"oboe": 0.5}', "PAN: unknown instruments ['oboe']"),
-        ('{"lead": 1.5}', "PAN: 'lead': 1.5 is outside -1 (left) to 1 (right)"),
-        ('{"lead": "left"}', "PAN: 'lead': 'left' is not a number"),
+        ('PAN = {"oboe": 0.5}', "PAN: unknown instruments ['oboe']"),
+        ('PAN = {"lead": 1.5}', "PAN: 'lead': 1.5 is outside -1 (left) to 1 (right)"),
+        ('PAN = {"lead": "left"}', "PAN: 'lead': 'left' is not a number"),
+        ('REVERB = {"send": {"oboe": 0.5}}', "REVERB: unknown instruments ['oboe']"),
+        ('REVERB = {"send": {}, "damp": 1}', "REVERB: unknown keys ['damp']"),
+        ('REVERB = {"size": 1}', "REVERB: 'send' must be a dictionary"),
+        ('REVERB = {"send": {"lead": 1.5}}', "REVERB: 'lead': 1.5 is outside 0 to 1"),
+        ('REVERB = {"send": {"lead": "wet"}}', "REVERB: 'lead': 'wet' is not a number"),
+        ('REVERB = {"send": {}, "size": -1}', "REVERB: 'size': -1 is outside 0 to 1"),
+        ('REVERB = {"send": {}, "level": True}', "REVERB: 'level': True is not a number"),
     ],
 )
-def test_refuses_a_position_it_cannot_apply(tmp_path, capsys, commands, pan, message):
+def test_refuses_a_position_or_a_reverb_it_cannot_apply(
+    tmp_path, capsys, commands, declaration, message
+):
     audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
-    (tmp_path / "song.py").write_text(f"{SONG}PAN = {pan}\n", encoding="utf-8")
+    (tmp_path / "song.py").write_text(f"{SONG}{declaration}\n", encoding="utf-8")
 
     assert render_music.main([".", *ARGS]) == 2
 
@@ -562,7 +625,8 @@ def test_a_track_set_gives_one_loop_per_track_and_a_manifest_on_the_bar_grid(
     monkeypatch, tmp_path, commands, every
 ):
     audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
-    tracks = {"stage": track_song(2), "boss": track_song(3, key="Am")}  # a key per track
+    # A key and a reverb per track.
+    tracks = {"stage": track_song(2), "boss": track_song(3, key="Am") + REVERB}
     write_set(tmp_path / "audio", tracks, **({"switch_bars": every} if every else {}))
     checked = []
     monkeypatch.setattr(render_music.measure, "main", lambda argv: checked.append(argv) or 0)
@@ -587,6 +651,7 @@ def test_a_track_set_gives_one_loop_per_track_and_a_manifest_on_the_bar_grid(
         for name in tracks
     }
     ran, _ = commands
+    assert reverbs(ran) == [[], WET]
     graphs = [c[c.index("-filter_complex") + 1] for c in ran if "-filter_complex" in c]
     for graph, length in zip(graphs, lengths.values()):
         assert f"atrim=end_sample={length}" in graph  # the manifest says what was cut
