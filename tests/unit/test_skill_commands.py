@@ -50,7 +50,7 @@ def test_sound_effect_guides_refuse_unsafe_input_file_names():
 
 
 def test_a_hummed_melody_is_read_with_the_correction():
-    text = (ROOT / "skills" / "music-soundfont" / "SKILL.md").read_text(encoding="utf-8")
+    text = (ROOT / "skills" / "music-soundfont" / "melody.md").read_text(encoding="utf-8")
     [reading] = [command for command in commands(text) if "hum_notes.py" in command]
     assert reading.endswith(" --correct")
 
@@ -64,5 +64,6 @@ def test_skill_commands_quote_every_path():
         text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
         assert list(commands(text)), skill
         assert unquoted_paths(text) == [], skill
-    guide = ROOT / "skills" / "music-soundfont" / "arrangement.md"
-    assert unquoted_paths(guide.read_text(encoding="utf-8")) == []
+    for guide in ("arrangement.md", "melody.md"):
+        text = (ROOT / "skills" / "music-soundfont" / guide).read_text(encoding="utf-8")
+        assert unquoted_paths(text) == [], guide
