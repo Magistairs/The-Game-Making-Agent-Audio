@@ -33,6 +33,22 @@ def vibrato(frequency, seconds, semitones=0.8, rate_hz=5.5):
     return samples
 
 
+def voice(numbers, seconds, levels):
+    """A sine through evenly spaced MIDI numbers and levels, straight lines between them."""
+    count = round(seconds * RATE)
+
+    def at(values, i):
+        place = i * (len(values) - 1) / count
+        before = int(place)
+        return values[before] + (values[before + 1] - values[before]) * (place - before)
+
+    phase, samples = 0.0, []
+    for i in range(count):
+        phase += 2 * math.pi * 440 * 2 ** ((at(numbers, i) - 69) / 12) / RATE
+        samples.append(at(levels, i) * math.sin(phase))
+    return samples
+
+
 def legato_repeat(samples):
     """The same sound with a dip of the loudness in its middle, over 120 ms, never silent."""
     middle, half = len(samples) / 2, 0.06 * RATE
@@ -183,6 +199,51 @@ def test_a_loudness_dip_splits_a_legato_repeat_but_a_held_note_stays_one(tmp_pat
         assert ast.literal_eval(run(capsys, path, "--tempo", "120")[1]) == expected, name
         corrected = run(capsys, path, "--tempo", "120", "--correct")[1].splitlines()[1]
         assert ast.literal_eval(corrected.removeprefix("corrected: ")) == expected, name
+
+
+def test_a_short_note_that_glides_away_is_one_note_on_its_attack(tmp_path, capsys):
+    fade = (0.4, 0.4, 0.4, 0.3, 0.2, 0.1)
+    for name, parts, expected in (
+        ("up", [voice((58, 58, 58, 58.5, 59, 59.5), 0.3, fade)], [("A#3", 0.75)]),
+        ("down", [voice((58, 58, 58, 57.5, 57, 56.5), 0.3, fade)], [("A#3", 0.75)]),
+        # A short quiet scoop, then the held pitch, which fades.
+        ("scoop", [voice((56.5, 58, 58, 58, 58), 0.4, (0.1, 0.4, 0.4, 0.3, 0.2))], [("A#3", 1)]),
+        # Two held sixteenths, a semitone apart, the second as loud or much quieter.
+        ("legato", [tone(pitch("A#3"), 0.1), tone(pitch("B3"), 0.1)], [("A#3", 0.25), ("B3", 0.25)]),
+        (
+            "legato fading",
+            [tone(pitch("A#3"), 0.1), tone(pitch("B3"), 0.1, level=0.2)],
+            [("A#3", 0.25), ("B3", 0.25)],
+        ),
+    ):
+        path = recording(tmp_path / f"{name}.wav", *parts)
+        assert ast.literal_eval(run(capsys, path, "--tempo", "150")[1]) == expected, name
+
+
+def test_the_gliding_top_notes_of_a_tune_give_its_key_and_keep_its_duration(tmp_path, capsys):
+    # The top notes of a real recording, one pitch every 40 ms, the loudest near the attack.
+    tops = (
+        (46.4, 46.2, 46.9, 47.2, 47.7, 47.9, 47.5, 47.2),
+        (46.2, 45.8, 45.9, 46.3, 46.9, 47.5, 47.3, 46.7),
+        (47.2, 46.7, 46.3, 46.7, 47.2, 48.2, 48.3, 46.8),
+        (46.3, 45.9, 46.3, 46.7, 47.4, 47.4, 46.8, 45.5),
+    )
+    phrases = (("D2", "F2", "A2"), ("F2", "G2", "A2"), ("D2", "E2", "G2"), ("A2", "F2", "D2"))
+    parts, expected = [], []
+    for phrase, top in zip(phrases, tops):
+        for name in phrase:
+            parts += [tone(pitch(name), 0.26), rest(0.04)]
+            expected.append((name.replace("2", "4"), 0.75))
+        parts += [voice(top, 0.3, (0.36, 0.4, 0.4, 0.34, 0.27, 0.2, 0.14, 0.08)), rest(0.3)]
+        expected += [("A#4", 0.75), (None, 0.75)]
+    path = recording(tmp_path / "tune.wav", *parts)
+
+    out = run(capsys, path, "--tempo", "150", "--transpose", "24", "--correct")[1]
+
+    raw, corrected, key = out.splitlines()[:3]
+    assert ast.literal_eval(raw.removeprefix("raw: ")) == expected[:-1]
+    assert ast.literal_eval(corrected.removeprefix("corrected: ")) == expected[:-1]
+    assert key in ("key: Dm (estimated)", "key: F (estimated)")
 
 
 def test_the_key_comes_from_the_longest_notes_or_is_imposed():
