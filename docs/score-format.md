@@ -298,12 +298,10 @@ The drum kit is left out of it and has no pitch: only its repeats are checked, a
 plays at all, and its rests. The limits are the constants at the top of the script. A finding
 is a fact about the notes, which may be what the writer wants.
 
-The last two come from listening, in one game and one style (fast electronic music): a melody
-from E5 to C6 was refused as shrill and accepted an octave lower, and a track whose drums
-stopped was heard as having holes. The instrument counts: the refused melody was a saw lead,
-and the same owner liked a lo-fi piano melody from A4 to D6 as much as its copy an octave
-lower. A piano, a flute or a music box may live above G5, and a calm track may open without
-drums: keep such a finding when the style asks for it, and say so.
+The limits of the last two are starting points that say what to report, not rules of writing. A
+high synth lead can be heard as shrill, while a piano, a flute or a music box may live above G5; a
+rest of the drums can be heard as a hole, or be the tension a stealth or horror track wants. Report
+these two findings to the user, who decides: the song changes for them only on request.
 
 ## Errors
 

@@ -34,8 +34,8 @@ PAD_S = 0.5
 SHORT_TERM_S = 3.0  # the window of the short-term loudness (BS.1770)
 # The steps between neighbouring samples this close to the seam say what is normal there.
 SEAM_WINDOW_S = 0.01
-# A track whose side is further under its mid is close to mono: those an owner refused as lacking
-# stereo measured 13.1 to 18.1 dB, those they preferred 1.4 to 8.3 dB.
+# A track whose side is further under its mid (a quarter of its amplitude) is reported as close to
+# mono: a starting point for the warning, never a failed check.
 NEAR_MONO_DB = 12
 # --describe is for sound effects (docs/describe.md).
 MAX_DESCRIBE_S = 10

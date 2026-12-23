@@ -30,10 +30,10 @@ produced.
   code never loads or plays a file directly.
 - Frequent sounds get variation (several takes, or a small random pitch and volume
   change) so that they do not tire the ear.
-- With crowds or automatic fire, the shot makes the sound, not each hit. Each sound has a
-  minimum delay before it plays again (start near 330 ms, about 3 per second, for a weapon that
-  fires on its own) and gets quieter as the rate of fire rises. A new shot fades out the tail of
-  the previous one instead of being dropped by a voice limit.
+- When many events come close together, choose which one makes the sound (the action, its result,
+  or one sound for the group) by what the player must hear. Limit how often each sound repeats,
+  and choose what happens to a sound still playing when it starts again (overlap, fade out or
+  skip). Measure the fastest rate the game reaches; the user judges the choices at that rate.
 - Browsers keep audio off until the first user input: start or resume it on that input.
 - Every sound file follows the project's naming rules and has an entry in
   `audio-files.json`, which this plugin's scripts write.

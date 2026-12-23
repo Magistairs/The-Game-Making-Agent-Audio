@@ -115,6 +115,7 @@ lead even when it is a little softer. Report the closest instrument and its dist
 
 ## Growth
 
-A piece grows in density or in register from section to section, and a loop used in gameplay keeps
-its beat: both are in step 2 of the skill (*A piece*, and the beat in gameplay music). In a loop,
-bring variety by adding or changing a supporting part, not by stopping the beat or the bass.
+A piece grows in density or in register from section to section, and the brief says where the beat
+of a loop plays or rests: both are in step 2 of the skill (*A piece*, and the beat in gameplay
+music). When a loop must keep its drive, bring variety by adding or changing a supporting part, not
+by stopping the beat or the bass.
