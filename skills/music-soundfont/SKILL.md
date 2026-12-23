@@ -51,10 +51,10 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
 
    It prints the raw reading and the corrected one as
    [patterns](../../docs/score-format.md#patterns), the key it assumed and each note it changed
-   (what it corrects, and its limits: [hum-notes.md](../../docs/hum-notes.md)). The correction has
-   only been tried on synthetic tones: never say it read the tune right. On exit code 2 it gives
-   no notes: tell the user its message and offer that they hum again or type the notes. Then
-   **confirm the melody** as below, with the corrected reading and no note-by-note check.
+   (what it corrects, and its limits: [hum-notes.md](../../docs/hum-notes.md)). Never say it read
+   the tune right. On exit code 2 it gives no notes: tell the user its message and offer that they
+   hum again or type the notes. Then **confirm the melody** as below, with the corrected reading and
+   no note-by-note check.
 
    **A melody from a picture.** A picture of a rough score of the user's own tune is another way
    to give the melody: one melody line on a staff with a clef, or written note names. Chords,
