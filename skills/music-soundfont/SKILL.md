@@ -159,16 +159,12 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    role they gave (who plays the melody, the bass, the accents) in every section of the `form`.
    Fix what differs and render again, or name the difference in the hand-over.
 
-   **Hand over** each output OGG:
-
-   ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_copy.py" "<file>"
-   ```
-
-   Give the user the Markdown link it prints. When a tool of the session can send files, send
-   the M4A copy it prints too (some phones cannot read OGG). AAC can add a short gap at the loop
-   point, so say that the seam is judged on the OGG. Otherwise, in an interactive session, offer
-   to play it (`ffplay -nodisp -autoexit -loop 2 "<file>"`; without `-loop 2` for a piece).
+   **Hand over** each output OGG: put the file itself in the conversation with the session's
+   tool that sends files, and give a Markdown link to its absolute path
+   (`[theme.ogg](file:///abs/path/theme.ogg)`). A link alone is not enough (the user may be on a
+   phone): give it alone only when the session has no such tool. With no such tool, in an
+   interactive session, offer to play it (`ffplay -nodisp -autoexit -loop 2 "<file>"`; without
+   `-loop 2` for a piece).
    Never play a sound unasked. You cannot hear it: never say that it sounds good.
 
    Report the measured values,

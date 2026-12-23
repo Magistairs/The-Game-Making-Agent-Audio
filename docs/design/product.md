@@ -82,7 +82,10 @@ Anti-pillars:
   `listening_page.py`). It renders nothing, so it is not a process and has no sheet;
   it is not the entry skill that picks a process.
 - Each skill's description starts with `Use when`, followed by the use case, and has at most 220
-  characters, since every session loads all of them; unit tests check both. The skills name each other with the plugin prefix (`tgma-audio:setup`).
+  characters, since every session loads all of them. A `SKILL.md` has at most 20,000 characters,
+  since Claude Code attaches only the start of a skill again after a compaction: what only some
+  requests need goes in a guide next to it. Unit tests check all three. The skills name each other
+  with the plugin prefix (`tgma-audio:setup`).
 - Python scripts in `scripts/` render and measure (see [stack.md](stack.md)). Sources
   (recipes, scores) and outputs live in the project that uses the plugin (for example
   `audio/src/` and `assets/audio/`), with the manifest `audio-files.json` at its
@@ -165,7 +168,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   of two loops (see [Interface](#interface)). It then writes the
   song, with a melody of its own when none was given, and runs the score lint (below) before the
   render: it changes the song for each finding, or keeps it when the style wants it and names it
-  in the hand-over. Moods of one theme that the game crossfades between are written from the
+  in the hand-over. High instruments and silent drums are matters of taste: it reports them, and
+  changes the song for them only when the brief or the user asks. Moods of one theme that the game crossfades between are written from the
   first song file: same key, chord progression bar for bar, tempo (or a 2:1 ratio), loop length
   and theme, with another arrangement. The script renders it to
   MIDI, then each instrument to a 32-bit float stem with FluidSynth (at most 4 stems at a time,
@@ -177,7 +181,10 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   SoundFont it used. A SoundFont without an entry gets one, with no source, once the render
   passes; an existing entry is never changed. No WAV is kept. `--soundfont` takes a path
   or a file name, searched in the project's audio folders and the system SoundFont folders, and
-  may be omitted when the manifest has one SoundFont.
+  may be omitted when the manifest has one SoundFont. `--lead <instrument>` also prints the loudness
+  of each instrument as it is in the mix and its distance to that one, as information, never a
+  failure (a song only, not a track set). `--presets` renders nothing: it lists the presets of a
+  SoundFont that a song can use (bank 0).
 - **Shared measurement tool** (`scripts/measure.py`, targets in
   `scripts/measure_targets.json`): reports duration, sample and true peak, loudness (maximum
   momentary for a one-shot sound effect, integrated for a loop or music), leading and trailing
@@ -217,7 +224,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   of the key's scale, flat velocity across the song, chords in the low register, an instrument
   that plays nothing, one bar repeated many times in a row, an instrument that stays high (more
   than a quarter of its note time at or above G5) and drums that rest for more than 2 bars in a
-  row, the loop point included. A finding is a fact about the
+  row, the loop point included. The limits of the last two are starting points for what to report,
+  not rules of writing. A finding is a fact about the
   notes, never a verdict on the music (anti-pillar 1), and never blocks a render. It exits 1 with
   findings (0 with `--report`) and 2 on a song that cannot be loaded. `music-soundfont` and
   `music-adaptive` run it before a render.
@@ -260,18 +268,17 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   repeats fast is judged at that cadence. It plays at a constant volume. `--music <file>` adds
   one game music track that loops under the sounds, off when the page opens, with a volume
   control; `sfx-plinkfx` adds it only when the user asks to hear the sounds over the game's mix.
-  The skills give it the WAV files, or M4A copies when there is only an OGG.
+  The skills give it the WAV files, or the OGG when there is only an OGG.
   The page is written outside the game's assets, never judges a sound (anti-pillar 1) and is not
   a playback engine for the game (anti-pillar 2). `sfx-plinkfx` and `sfx-layers` call it, and send
   the page in the conversation when a tool of the session can; the README lists it.
 - **Setup** (`skills/setup`, `scripts/setup_check.py`): see *First use*.
-- **Hand-over** (every process skill): each output OGG is given as a Markdown link to its
-  absolute `file://` path (a bare URL is often not clickable in a terminal). When a tool of the
-  session can send files, the skill also sends an M4A copy made in a temporary folder, since some
-  phones cannot read OGG; the copy is for listening only, and a loop's seam is judged on the OGG,
-  because AAC can add a short gap there. Otherwise, in an interactive session, the skill (except
-  `sfx-layers`) offers to play the file with `ffplay`. It never plays a sound unasked, since the
-  user may be away from the machine, and never gives a verdict.
+- **Hand-over** (every process skill): each output OGG, the file the game plays, is put in the
+  conversation with the session's tool that sends files, with a Markdown link to its absolute
+  `file://` path (a bare URL is often not clickable in a terminal). The link is given alone only
+  when the session has no such tool, since the user may be on a phone. Then, in an interactive
+  session, the skill (except `sfx-layers`) offers to play the file with `ffplay`. It never plays
+  a sound unasked, since the user may be away from the machine, and never gives a verdict.
   To compare several sounds, or a new sound with the game's current one, `sfx-plinkfx` and
   `sfx-layers` build a listening page (above). With a current sound, `sfx-plinkfx` reports each
   candidate's difference in maximum momentary loudness (in true peak under 0.4 s in `ui` and
@@ -281,8 +288,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   (each instrument the user named keeps its role in every section). It also names the instruments
   (and which ones the user did not ask for), the SoundFont, the
   tempo and who chose the melody (the user or the agent, and for a recording or a picture which
-  notes were corrected), and any passage more than 3 LU under the whole loop, which it first tries
-  to fill unless the brief asks for it (in a piece it only reports the quietest passage), and
+  notes were corrected), and the quietest passage with its time and cause, which it fills only when
+  the brief or the user asks, since it can be a hole or a wanted rest, and
   `music-adaptive` asks the user to hear the layers alone
   and together, each variant, and each loop of a track set. When the game will fade layers or
   switch tracks, it also gives one preview OGG, kept outside the game's assets, that plays
@@ -370,10 +377,11 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   the kick nearly dry. When the width carries its warning, it widens the track and renders again,
   or names the warning and why it stays.
 - **Arrangement guide** (`skills/music-soundfont/arrangement.md`): read before the song is written,
-  unattended too. It covers the role of each instrument, kept from start to end, a regular bass
+  unattended too. It covers the General MIDI programs that fit each style, the role of each
+  instrument, kept from start to end, a regular bass
   figure, and the sound and phrasing of the lead. In an interactive session, the skill offers two
   short samples of a bowed or wind lead on two presets. It measures the lead against each other
-  instrument at its level in the mix, and lowers, thins out or moves one that is as loud. These are
+  instrument at its level in the mix (`--lead`), and lowers, thins out or moves one that is as loud. These are
   principles, not checks: the user's request, then the style, win over them.
 - **Piece** (`music-soundfont`, `render_music.py --piece`, see
   [score-format.md](../score-format.md#loop-or-piece)): a track that plays once, with an intro, a
@@ -382,8 +390,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   measured like a loop but for the seam, and its manifest entry has no `loop`. A song with `LAYERS`
   or `VARIANTS`, and a track set, are refused. The loop stays the default, and the rule for
   gameplay music.
-- **Melody from a recording or a picture** (`music-soundfont`, [decision](decisions.md) of
-  2026-12-22): the user hums their
+- **Melody from a recording or a picture** (`music-soundfont`, guide `melody.md`,
+  [decision](decisions.md) of 2026-12-22): the user hums their
   tune (one voice, 60 s at most) or gives a picture of a rough score (one melody line, or note
   names). `scripts/hum_notes.py --correct` ([hum-notes.md](../hum-notes.md)) reads the recording on the
   user's machine, at a tempo they give, and prints the notes, raw and corrected to the key; Claude

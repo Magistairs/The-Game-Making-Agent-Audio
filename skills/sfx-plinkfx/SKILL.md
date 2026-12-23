@@ -67,15 +67,12 @@ the shell expands the command first.
    refuses this way to overwrite a sound that `audio-files.json` records from another
    source: add `--replace` only if the user wants to replace that sound.
 
-4. **Hand over** each output OGG (some desktops do not open WAV files):
-
-   ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_copy.py" "<file>"
-   ```
-
-   Give the user the Markdown link it prints and ask them to listen. When a tool of the session
-   can send files, send the M4A copy it prints too (some phones cannot read OGG). Otherwise, in
-   an interactive session, offer to play it (`ffplay -nodisp -autoexit "<file>"`).
+4. **Hand over** each output OGG (some desktops do not open WAV files): put the file itself in
+   the conversation with the session's tool that sends files, and give a Markdown link to its
+   absolute path (`[name.ogg](file:///abs/path/name.ogg)`). A link alone is not enough (the user
+   may be on a phone): give it alone only when the session has no such tool. Ask them to listen.
+   With no such tool, in an interactive session, offer to play it
+   (`ffplay -nodisp -autoexit "<file>"`).
    Never play a sound unasked. You cannot hear it: never say that it sounds good.
 
    **To compare several sounds**, or a new sound with the current one of the game, build the
@@ -93,7 +90,7 @@ the shell expands the command first.
    - `--music "<file>"` adds one game music track that the user starts and stops on the page
      (looping, off when the page opens, with a volume control). Add it only when the user asks
      to hear the sounds over the game's mix; otherwise each sound is heard alone.
-   - Give it the WAV files, or M4A copies when there is only an OGG (`--current` and `--music`
+   - Give it the WAV files, or the OGG when there is only an OGG (`--current` and `--music`
      too). Write the page to a temporary folder, never into the game's assets. It is one file with the sounds inside: send it in the
      conversation when a tool of the session can, otherwise give its absolute link.
 
