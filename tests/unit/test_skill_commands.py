@@ -32,6 +32,23 @@ def test_the_excerpt_command_takes_the_source_from_a_file():
         assert rule in text, rule
 
 
+def test_sound_effect_guides_refuse_unsafe_input_file_names():
+    """A sound pack's author names the files: in a command, the shell would expand them."""
+    for guide in ("sfx-plinkfx/SKILL.md", "audio/sound-design.md"):
+        text = (ROOT / "skills" / guide).read_text(encoding="utf-8")
+        [rule] = [part for part in text.split("\n\n") if part.startswith("**File names in commands.**")]
+        rule = " ".join(rule.split())
+        for words in (
+            "any file or folder name",
+            "input files included",
+            "`--candidate`, `--current` and `--music`",
+            "control character",
+            '``$ ` " \\ ; & | < > ( )``',
+            "never put it in a shell command",
+        ):
+            assert words in rule, (guide, words)
+
+
 def test_a_hummed_melody_is_read_with_the_correction():
     text = (ROOT / "skills" / "music-soundfont" / "SKILL.md").read_text(encoding="utf-8")
     [reading] = [command for command in commands(text) if "hum_notes.py" in command]
