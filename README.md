@@ -209,8 +209,11 @@ python3 scripts/hum_notes.py <recording> --tempo <bpm> [--transpose <semitones>]
 python3 scripts/lint_score.py <song.py>
 
 # Render a song to an OGG loop (--piece: it plays once, with an ending; --preview: a melody
-# alone, once through, not recorded)
-python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <file.ogg> [--piece | --preview]
+# alone, once through, not recorded; --lead: also print the level of each instrument against it)
+python3 scripts/render_music.py <project> <song.py> --soundfont <file.sf2> -o <file.ogg> [--piece | --preview] [--lead <instrument>]
+
+# List the presets of a SoundFont that a song can use (bank 0)
+python3 scripts/render_music.py --presets <project> --soundfont <file.sf2>
 
 # Measure a file; fails on a technical defect (targets in scripts/measure_targets.json)
 python3 scripts/measure.py <file> --category ui|repeated|impact|music [--loop]
@@ -228,6 +231,9 @@ python3 scripts/rebuild.py <project> [--check] [--only <path or pattern>]
 # Draw the waveform and spectrogram of a file, or of two on the same scales
 # (how to read it: docs/picture.md)
 python3 scripts/picture.py <file> <output.png> [--against <other file>]
+
+# Make the M4A copy of a sound in a temporary folder, and print the link to the original
+python3 scripts/listening_copy.py <file>
 
 # Write a page that repeats one sound at a rising cadence, to choose between candidates by ear
 # (--candidate is repeated; --start and --fastest are the seconds between two plays)

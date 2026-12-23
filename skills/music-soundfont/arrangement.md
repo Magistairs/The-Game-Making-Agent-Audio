@@ -49,16 +49,14 @@ For phone speakers, see step 2 of the skill.
 ## Lead
 
 **Choose its sound.** The presets of a General MIDI instrument differ from one SoundFont to the
-next, and the first one is not always the best. List those of the chosen SoundFont: write a file
-`preview/presets.txt` that holds the line `inst 1`, then, after the caution of step 3 of the skill
-on names, run:
+next, and the first one is not always the best. List those of the chosen SoundFont, after the
+caution of step 3 of the skill on names (`python` on Windows):
 
 ```sh
-fluidsynth -ni -q -a file -o audio.file.name="preview/unused.wav" -f "preview/presets.txt" "<path of the SoundFont>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" --presets "<project folder>" --soundfont "<name of the SoundFont>"
 ```
 
-It prints one `bank-program name` line per preset (and writes `unused.wav`, to delete). A song
-selects a program of **bank 0** only, the lines that start with `000-`: never offer another one.
+It prints one `program name` line per preset of bank 0, the only bank a song selects a program from.
 Look past the obvious number: a violin line may also suit the fiddle (110) or, for a section,
 the strings (48) and slow strings (49).
 
@@ -82,40 +80,23 @@ Long notes held high can tire: one owner refused a held clarinet over tremolo st
 exploration track, and preferred plucked instruments an octave lower with shorter notes. A plucked
 lead moved down can in turn sound dull: try another preset, since the render has no equaliser.
 
-**Compare it with each other stem.** The lead is in front of the accompaniment: measure it, never
-assume it. Write `preview/balance.py`, which gives each instrument its own file at its level in
-the mix (instrument names in `a-z`, `0-9`, `_` and `-`; `/` in the path, on Windows too):
-
-```python
-import runpy
-
-song = runpy.run_path("<absolute path of the song file>")
-SONG, MIX, PAN = song["SONG"], song.get("MIX", {}), song.get("PAN", {})
-REVERB = song.get("REVERB", {})
-LAYERS = {name: [name] for name in SONG["instruments"]}
-```
-
-Render it into a new temporary folder, given as the project so that the game's `audio-files.json`
-gets no entry, with the cautions of steps 3 and 4 of the skill (`python` on Windows). Leave
-`--piece` out, for a piece too:
+**Compare it with each other instrument.** The lead is in front of the accompaniment: measure it,
+never assume it. Name it with `--lead` in the render of step 4 of the skill (`--piece` stays for a
+piece), with the cautions of steps 3 and 4 (the one on names covers the instrument name too):
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" "<temporary folder>" "<absolute path of balance.py>" --soundfont "<path of the SoundFont>" -o "balance.ogg"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" "<project folder>" "<song file>" --soundfont "<name of the SoundFont>" -o "<output file>" --lead "<lead instrument>"
 ```
 
-Then measure each `balance-<instrument>.ogg`:
-
-```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/measure.py" "<temporary folder>/balance-<instrument>.ogg" --category music
-```
-
-Read only its `integrated loudness`: a `FAIL` is expected on one instrument alone. If another
+It also prints the loudness of each instrument as it is in the mix, and its distance to the lead in
+LU: above 0, it is louder than the lead. This is information and fails nothing. If another
 instrument is as loud as the lead or louder, lower it in `MIX`, or thin it out or move it to
 another register where the lead plays, then compare again. A part in the same register hides the
 lead even when it is a little softer. Report the closest instrument and its distance in LU.
 
 ## Growth
 
-A piece grows in density or in register from section to section, and a loop used in gameplay keeps
-its beat: both are in step 2 of the skill (*A piece*, and the beat in gameplay music). In a loop,
-bring variety by adding or changing a supporting part, not by stopping the beat or the bass.
+A piece grows in density or in register from section to section, and the brief says where the beat
+of a loop plays or rests: both are in step 2 of the skill (*A piece*, and the beat in gameplay
+music). When a loop must keep its drive, bring variety by adding or changing a supporting part, not
+by stopping the beat or the bass.

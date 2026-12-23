@@ -8,6 +8,7 @@ import json
 import math
 import re
 import shlex
+import struct
 import threading
 import time
 import wave
@@ -95,32 +96,95 @@ def test_the_skill_preview_is_written_outside_the_assets_and_not_recorded(
     assert encode[encode.index("-af") + 1] == "volume=4.50dB"
 
 
-def test_the_guide_compares_the_lead_with_one_file_per_instrument_outside_the_project(
-    monkeypatch, tmp_path, commands
-):
+def arrangement_command(option, project):
+    """The arguments of the command of the arrangement guide that has this option."""
     guide = Path(__file__).resolve().parents[2] / "skills/music-soundfont/arrangement.md"
-    text = guide.read_text(encoding="utf-8")
-    [code] = re.findall(r"```python\n(.*?)```", text, flags=re.S)
-    [line] = [l for l in text.splitlines() if "render_music.py" in l]
-    balance, outside = tmp_path / "balance.py", tmp_path / "temporary"
-    outside.mkdir()
-    (tmp_path / "song.py").write_text(SONG + REVERB, encoding="utf-8")
-    song = (tmp_path / "song.py").as_posix()
-    balance.write_text(code.replace("<absolute path of the song file>", song), encoding="utf-8")
+    text = re.sub(r"\\\n\s*", "", guide.read_text(encoding="utf-8"))
+    [line] = [l for l in text.splitlines() if "render_music.py" in l and option in l]
     values = {
-        "<temporary folder>": str(outside),
-        "<absolute path of balance.py>": str(balance),
-        "<path of the SoundFont>": str(tmp_path / "font.sf2"),
+        "<project folder>": str(project),
+        "<song file>": "song.py",
+        "<name of the SoundFont>": "font.sf2",
+        "<output file>": "assets/audio/loop.ogg",
+        "<lead instrument>": "lead",
     }
-    monkeypatch.setattr(render_music.measure, "main", lambda argv: 0)
-    monkeypatch.setattr(render_music.measure, "defects", lambda *a: [])
+    return [values.get(a, a) for a in shlex.split(line)[2:]]
 
-    assert render_music.main([values.get(a, a) for a in shlex.split(line)[2:]]) == 0
 
-    written = {file.name for file in outside.glob("*.ogg")}
-    assert written == {"balance.ogg", "balance-lead.ogg", "balance-bass.ogg"}
-    assert sorted(reverbs(commands[0])) == sorted([WET, DRY])  # the levels of the mix, reverb included
-    assert not (tmp_path / audio_files.MANIFEST).exists()
+def soundfont(*presets):
+    """The bytes of a SoundFont that holds only its preset headers: (name, number, bank)."""
+
+    def chunk(name, data):
+        return name + struct.pack("<I", len(data)) + data + b"\0" * (len(data) % 2)
+
+    records = [struct.pack("<20sHH14x", *p) for p in (*presets, (b"EOP", 0, 0))]
+    info = chunk(b"LIST", b"INFO" + chunk(b"INAM", b"odd"))
+    samples = chunk(b"LIST", b"sdta" + chunk(b"smpl", b"phdr!"))
+    headers = chunk(b"LIST", b"pdta" + chunk(b"phdr", b"".join(records)))
+    return chunk(b"RIFF", b"sfbk" + info + samples + headers)
+
+
+def test_the_guide_lists_the_bank_0_presets_and_leaves_no_file(tmp_path, capsys):
+    font = tmp_path / "font.sf2"
+    font.write_bytes(
+        soundfont(
+            (b"Slow\nViolin\0junk", 40, 0), (b"Standard", 0, 128), (b"Grand", 0, 0), (b"Other", 1, 8)
+        )
+    )
+
+    assert render_music.main(arrangement_command("--presets", tmp_path)) == 0
+
+    assert capsys.readouterr().out == "0 Grand\n40 Slow?Violin\n"
+    assert list(tmp_path.iterdir()) == [font]
+
+    for broken in (b"", b"not a SoundFont", soundfont()[:-20]):
+        font.write_bytes(broken)
+        assert render_music.main(arrangement_command("--presets", tmp_path)) == 2
+        assert f"{font}: cannot read its presets" in capsys.readouterr().err
+
+
+def test_the_guide_prints_each_level_in_the_mix_against_the_lead(tmp_path, capsys, real_ffmpeg):
+    """Real ffmpeg; FluidSynth is faked by one tone for all, so the levels are those of the mix."""
+    rendered = []
+
+    def same_tone(midi):
+        rendered.append(midi.tracks[1].name)
+        return [0] * 240000 if rendered[-1] == "drums" else swelling_tone("bass")
+
+    # The bass is louder than the lead: information, so the render still passes.
+    declarations = 'MIX = {"bass": 6}\nPAN = {"bass": -1}\nLAYERS = {}\n'
+    real_ffmpeg(LAYERED + declarations, same_tone)
+
+    assert render_music.main(arrangement_command("--lead", tmp_path)) == 0, capsys.readouterr().out
+
+    lines = capsys.readouterr().out.splitlines()
+    levels = lines[lines.index("levels in the mix, against 'lead':") + 1 :]
+    # In amplitude, the left side is 1 (lead) + 2 (bass), the right side 1, for -18 LUFS in all.
+    [bass] = re.findall(r"^  'bass': (\S+) LUFS, (\S+) LU$", levels[0])
+    [lead] = re.findall(r"^  'lead': (\S+) LUFS$", levels[1])
+    assert float(bass[0]) == pytest.approx(-22, abs=0.2)
+    assert float(bass[1]) == pytest.approx(3, abs=0.11)
+    assert float(lead) == pytest.approx(-25, abs=0.2)
+    assert levels[2:] == ["  'drums': silent"]
+    assert sorted(rendered) == ["bass", "drums", "lead"]  # from the stems of the same render
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        ([*ARGS, "--lead", "oboe"], "--lead: unknown instrument 'oboe', the song has ['lead', 'bass']"),
+        (["set.py", *ARGS[1:-1], "a.json", "--lead", "lead"], "--lead: give the song file of one track"),
+    ],
+)
+def test_refuses_a_lead_it_cannot_compare(tmp_path, capsys, commands, args, message):
+    (tmp_path / "set.py").write_text(
+        'SET = {"tempo": 120, "tracks": {"a": "song.py"}}', encoding="utf-8"
+    )
+
+    assert render_music.main([".", *args]) == 2
+
+    assert message in capsys.readouterr().err
+    assert commands == ([], [])
 
 
 @pytest.mark.parametrize("measured", [0, 1])
