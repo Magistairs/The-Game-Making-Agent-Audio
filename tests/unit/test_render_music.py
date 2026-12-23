@@ -1,6 +1,6 @@
 """The music render pipeline, with fakes for FluidSynth, ffmpeg and the measurement.
 
-The layer sum test alone runs the real ffmpeg.
+The tests that use `real_ffmpeg` run the real ffmpeg.
 """
 
 import array
@@ -278,7 +278,36 @@ PAN = {"bass": -0.5, "lead": 0.4}
 """
 
 
-def write_stem(path, track):
+@pytest.fixture
+def real_ffmpeg(monkeypatch, tmp_path):
+    """Set up a project for the real ffmpeg; only FluidSynth is faked.
+
+    Call it with the song text and `samples(midi)`, the stereo 16-bit samples of one stem.
+    """
+
+    def set_up(song, samples):
+        (tmp_path / "song.py").write_text(song, encoding="utf-8")
+        (tmp_path / "font.sf2").touch()
+        real_run, real_require = render_music.run, tools.require
+
+        def run(command):
+            if command[0] != "fluidsynth":
+                return real_run(command)
+            with wave.open(command[command.index("-F") + 1], "wb") as out:
+                out.setnchannels(2)
+                out.setsampwidth(2)
+                out.setframerate(48000)
+                out.writeframes(array.array("h", samples(mido.MidiFile(command[-1]))).tobytes())
+
+        monkeypatch.setattr(render_music, "run", run)
+        monkeypatch.setattr(
+            tools, "require", lambda name: name if name == "fluidsynth" else real_require(name)
+        )
+
+    return set_up
+
+
+def swelling_tone(track):
     """A swelling tone over the loop of 2 s, then a shorter one that is wrapped onto its start.
 
     Smooth tones keep the Vorbis coding noise under -50 dBFS: real renders are above it (about
@@ -288,12 +317,7 @@ def write_stem(path, track):
     swells = [math.sin(math.pi * i / 96000) ** 2 for i in range(96000)]
     swells += [math.sin(math.pi * i / 24000) ** 2 for i in range(24000)]  # the tail
     values = (0.3 * s * math.sin(2 * math.pi * hertz * i / 48000) for i, s in enumerate(swells))
-    with wave.open(str(path), "wb") as out:
-        out.setnchannels(2)  # as FluidSynth renders: the same tone on both sides
-        out.setsampwidth(2)
-        out.setframerate(48000)
-        frames = (round(v * 32767) for v in values for _ in range(2))
-        out.writeframes(array.array("h", frames).tobytes())
+    return (round(v * 32767) for v in values for _ in "LR")  # as FluidSynth: the same on both sides
 
 
 def decode(ogg):
@@ -303,23 +327,10 @@ def decode(ogg):
         return array.array("h", audio.readframes(audio.getnframes()))
 
 
-def test_the_layers_sum_back_to_the_full_loop(monkeypatch, tmp_path):
+def test_the_layers_sum_back_to_the_full_loop(tmp_path, real_ffmpeg):
     """Real ffmpeg, so a missing one fails here by its name; only FluidSynth is faked."""
-    (tmp_path / "song.py").write_text(LAYERED, encoding="utf-8")
-    (tmp_path / "font.sf2").touch()
+    real_ffmpeg(LAYERED, lambda midi: swelling_tone(midi.tracks[1].name))
     audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
-    real_run, real_require = render_music.run, tools.require
-
-    def run(command):
-        if command[0] != "fluidsynth":
-            return real_run(command)
-        track = mido.MidiFile(command[-1]).tracks[1].name
-        write_stem(command[command.index("-F") + 1], track)
-
-    monkeypatch.setattr(render_music, "run", run)
-    monkeypatch.setattr(
-        tools, "require", lambda name: name if name == "fluidsynth" else real_require(name)
-    )
 
     assert render_music.main([str(tmp_path), *ARGS]) == 0
 
@@ -339,35 +350,20 @@ def test_the_layers_sum_back_to_the_full_loop(monkeypatch, tmp_path):
 
 
 def test_a_long_reverb_is_wrapped_over_every_turn_and_a_cut_one_is_named(
-    monkeypatch, tmp_path, capsys
+    tmp_path, capsys, real_ffmpeg
 ):
     """Real ffmpeg; FluidSynth is faked by tones that sound late in the tail of a 2 s loop."""
-    song = LAYERED + 'REVERB = {"send": {"lead": 1, "bass": 1}, "size": 1}\n'
-    (tmp_path / "song.py").write_text(song, encoding="utf-8")
-    (tmp_path / "font.sf2").touch()
-    real_run, real_require = render_music.run, tools.require
     # Seconds: the lead is back in the second half of the loop, 3 turns later; the bass never stops.
     sounding = {"lead": [(0, 0.5), (7, 8)], "bass": [(0, 60)], "drums": [(0, 1)]}
 
-    def run(command):
-        if command[0] != "fluidsynth":
-            return real_run(command)
-        midi = mido.MidiFile(command[-1])
+    def late_tones(midi):
         spans = sounding[midi.tracks[1].name]
-        with wave.open(command[command.index("-F") + 1], "wb") as out:
-            out.setnchannels(2)
-            out.setsampwidth(2)
-            out.setframerate(48000)
-            tone = [round(1000 * math.sin(2 * math.pi * i / 48)) for i in range(48)]
-            for second in range(0, round(midi.length * 2)):
-                on = any(start <= second / 2 < end for start, end in spans)
-                half = [v for v in tone for _ in "LR"] * 500 if on else [0] * 48000
-                out.writeframes(array.array("h", half).tobytes())
+        tone = [round(1000 * math.sin(2 * math.pi * i / 48)) for i in range(48)]
+        for second in range(0, round(midi.length * 2)):
+            on = any(start <= second / 2 < end for start, end in spans)
+            yield from [v for v in tone for _ in "LR"] * 500 if on else [0] * 48000
 
-    monkeypatch.setattr(render_music, "run", run)
-    monkeypatch.setattr(
-        tools, "require", lambda name: name if name == "fluidsynth" else real_require(name)
-    )
+    real_ffmpeg(LAYERED + 'REVERB = {"send": {"lead": 1, "bass": 1}, "size": 1}\n', late_tones)
 
     assert render_music.main([str(tmp_path), *ARGS]) == 0, capsys.readouterr().out
 
@@ -385,31 +381,18 @@ def test_a_long_reverb_is_wrapped_over_every_turn_and_a_cut_one_is_named(
         (1000, 32.0),  # hardly any decay: faded out at the end of the render
     ],
 )
-def test_a_piece_keeps_its_tail_and_ends_in_silence(monkeypatch, tmp_path, capsys, decay, seconds):
+def test_a_piece_keeps_its_tail_and_ends_in_silence(tmp_path, capsys, real_ffmpeg, decay, seconds):
     """Real ffmpeg; FluidSynth is faked by a note that starts at 0.4 s and rings on."""
-    (tmp_path / "song.py").write_text(SONG, encoding="utf-8")  # 2 s long
-    (tmp_path / "font.sf2").touch()
-    real_run, real_require = render_music.run, tools.require
 
-    def run(command):
-        if command[0] != "fluidsynth":
-            return real_run(command)
-        total = round(mido.MidiFile(command[-1]).length * 48000)
-        with wave.open(command[command.index("-F") + 1], "wb") as out:
-            out.setnchannels(2)
-            out.setsampwidth(2)
-            out.setframerate(48000)
-            note = (
-                round(9000 * 10 ** (-3 * i / 48000 / decay) * math.sin(2 * math.pi * 440 * i / 48000))
-                for i in range(total - 19200)
-            )
-            frames = array.array("h", [0] * 38400) + array.array("h", (v for v in note for _ in "LR"))
-            out.writeframes(frames.tobytes())
+    def decaying_note(midi):
+        note = (
+            round(9000 * 10 ** (-3 * i / 48000 / decay) * math.sin(2 * math.pi * 440 * i / 48000))
+            for i in range(round(midi.length * 48000) - 19200)
+        )
+        yield from [0] * 38400
+        yield from (v for v in note for _ in "LR")
 
-    monkeypatch.setattr(render_music, "run", run)
-    monkeypatch.setattr(
-        tools, "require", lambda name: name if name == "fluidsynth" else real_require(name)
-    )
+    real_ffmpeg(SONG, decaying_note)  # 2 s long
 
     assert render_music.main([str(tmp_path), *ARGS, "--piece"]) == 0, capsys.readouterr().out
 
