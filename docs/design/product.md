@@ -396,9 +396,9 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   tune (one voice, 60 s at most) or gives a picture of a rough score (one melody line, or note
   names). `scripts/hum_notes.py --correct` ([hum-notes.md](../hum-notes.md)) reads the recording on the
   user's machine, at a tempo they give, and prints the notes, raw and corrected to the key; Claude
-  reads the picture itself and marks each doubt. The skill plays the corrected melody alone
-  (`render_music.py --preview`, kept in `preview/`, neither measured against the checks nor
-  recorded in the manifest), says in plain words what it corrected or guessed, and asks one
+  reads the picture itself and marks each doubt. The skill hands over the corrected melody
+  alone, like any other sound (`render_music.py --preview`, kept in `preview/`, neither measured
+  against the checks nor recorded in the manifest), says in plain words what it corrected or guessed, and asks one
   question: is it your tune? Only then does it write the song, which keeps the theme (on an
   instrument that sustains, a note the voice cut short is held until the next one), continues it
   and brings it back. A user who asks for exact notes corrects them as text, and they enter the song
