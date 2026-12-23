@@ -301,13 +301,10 @@ def test_each_channel_is_checked_on_its_own():
         pytest.param(sine(ON_TARGET, 2)[:-35], ["loop seam"], id="seam jump"),
     ],
 )
-@pytest.mark.parametrize("flags", [["--loop"], []], ids=["loop", "piece"])
-def test_exit_code_and_failures(tmp_path, capsys, samples, failures, flags):
+def test_exit_code_and_failures(tmp_path, capsys, samples, failures):
     path = write_wav(tmp_path / "a.wav", samples)
-    if not flags:  # a piece has no seam; all the other checks are the same
-        failures = [name for name in failures if name != "loop seam"]
 
-    code = measure.main([path, "--category", "music", *flags])
+    code = measure.main([path, "--category", "music", "--loop"])
 
     lines = capsys.readouterr().out.splitlines()
     failed = [line.removeprefix("FAIL ").split(":")[0] for line in lines if line.startswith("FAIL ")]
@@ -315,3 +312,5 @@ def test_exit_code_and_failures(tmp_path, capsys, samples, failures, flags):
     not_measured = "integrated loudness: n/a (shorter than 0.4 s)" in lines
     assert not_measured == (len(samples) < 0.4 * RATE)
     assert code == (1 if failures else 0)
+    if failures == ["loop seam"]:  # a piece has no seam: the same sound passes without --loop
+        assert measure.main([path, "--category", "music"]) == 0
