@@ -49,6 +49,18 @@ def test_sound_effect_guides_refuse_unsafe_input_file_names():
             assert words in rule, (guide, words)
 
 
+def test_the_hand_over_is_one_command_and_keeps_its_rules():
+    for skill in ("music-soundfont", "sfx-plinkfx", "sfx-layers"):
+        text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+        command = 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_copy.py" "<file>"'
+        assert command in map(str.strip, commands(text)), skill
+        assert "-c:a aac" not in text, skill
+        words = " ".join(text.split())
+        assert "Never play a sound unasked" in words, skill
+        assert "never say that it sounds good" in words, skill
+        assert ("seam is judged on the OGG" in words) == (skill == "music-soundfont"), skill
+
+
 def test_a_hummed_melody_is_read_with_the_correction():
     text = (ROOT / "skills" / "music-soundfont" / "melody.md").read_text(encoding="utf-8")
     [reading] = [command for command in commands(text) if "hum_notes.py" in command]
