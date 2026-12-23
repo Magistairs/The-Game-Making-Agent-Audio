@@ -172,7 +172,7 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   fewer on a machine with fewer cores, since each FluidSynth process holds the whole SoundFont in
   memory). ffmpeg mixes the stems
   (gain per instrument from the song's `MIX`, stereo position from its `PAN`), wraps the tail that rings past the end back
-  onto the start of the loop and exports an OGG at the `music` loudness target. The loop is
+  onto the start of the loop (reverb of the song: M3, below) and exports an OGG at the `music` loudness target. The loop is
   measured, loop seam included, then written and recorded with the
   SoundFont it used. A SoundFont without an entry gets one, with no source, once the render
   passes; an existing entry is never changed. No WAV is kept. `--soundfont` takes a path
@@ -191,7 +191,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   `music` -18 LUFS; not checked under 400 ms, except for a one-shot `repeated` sound, measured
   with silence added after it while the file itself is not padded), leading or trailing silence below -60 dBFS
   longer than the category limit (0.1 s for SFX, 0.5 s for music), or a clicking loop seam.
-  Duration is reported, not checked. For music it also prints the width (`side under mid`, in dB)
+  Duration is reported, not checked. For music it also prints the width (`side under mid`, in dB,
+  with a warning when the track is close to mono, more than 12 dB under)
   and the `quietest passage` (how far the quietest 3 s are under the loudness of the whole file,
   and when; nothing for a shorter file), as information only, never a failure. A layer is measured with no category target: true peak,
   clipped runs, DC offset, loop seam, and a refusal when the whole file is silent (a layer may
@@ -276,19 +277,22 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   candidate's difference in maximum momentary loudness (in true peak under 0.4 s in `ui` and
   `impact`), and its spectral centre and high band against that sound. `music-soundfont` and `music-adaptive` also report the
   measured values and what to listen for, with the style and mood of the audio direction used
-  (or that the project has none). `music-soundfont` also names the instruments, the SoundFont, the
+  (or that the project has none). `music-soundfont` first rereads the request against the song
+  (each instrument the user named keeps its role in every section). It also names the instruments
+  (and which ones the user did not ask for), the SoundFont, the
   tempo and who chose the melody (the user or the agent, and for a recording or a picture which
   notes were corrected), and any passage more than 3 LU under the whole loop, which it first tries
   to fill unless the brief asks for it (in a piece it only reports the quietest passage), and
   `music-adaptive` asks the user to hear the layers alone
   and together, each variant, and each loop of a track set. When the game will fade layers or
   switch tracks, it also gives one preview OGG, kept outside the game's assets, that plays
-  these changes, with the time of each. When the
+  these changes, with the time of each; `music-soundfont` gives the same kind of preview for
+  several moods of one theme. When the
   user hears clipping or
   dropouts that the measurements do not show, `music-soundfont` first checks the file with
   one ffmpeg command, since playback in a virtual machine often stutters.
-- **File names in commands** (every process skill): a song, set, recipe or output file or
-  folder name with a control character or a shell metacharacter (``$ ` " \ ; & | < > ( )``)
+- **File names in commands** (every process skill, and the sound design guide of `audio`): a song,
+  set, recipe, input sound (from a sound pack, for example) or output file or folder name with a control character or a shell metacharacter (``$ ` " \ ; & | < > ( )``)
   is never put in a shell command: the skill stops and asks the user to rename it, since the
   shell expands the command before any script check. Every path in the skills' commands is
   double-quoted, and a unit test checks it.
@@ -315,19 +319,19 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   `{layer name: [instruments]}`. `score.py` refuses an unknown instrument or one listed twice;
   `render_music.py` also requires every instrument in a layer, no empty layer and layer names
   in `a-z`, `0-9`, `_`, `-`. It writes, next to the full loop, one `<output name>-<layer>.ogg`
-  per layer with the same length, `MIX` gains, `PAN` positions and overall gain as the loop. A layered song and
+  per layer with the same length, `MIX` gains, `PAN` positions, `REVERB` and overall gain as the loop. A layered song and
   its layers are encoded at Vorbis quality 10 (5 otherwise).
 - **Variants** (`VARIANTS` in the song file, see
   [score-format.md](../score-format.md#variants)): the tempo factor and the transposed variant
   above, combinable. `render_music.py` renders each as its own loop,
-  `<output name>-<variant>.ogg`, with the song's `MIX` and `PAN`, without layers.
+  `<output name>-<variant>.ogg`, with the song's `MIX`, `PAN` and `REVERB`, without layers.
 - **Track sets** (`SET` in a file of its own, read by `scripts/render_music.py`): for a game
   that switches between tracks on a bar line. `SET` holds `tempo`, `tracks` (`{track name: song
   file}`, relative to the set file) and optionally `metre` (4/4 by default), `key` (left out for
   a key per track) and `switch_bars` (a switch point every that many bars, 1 by default). Before
   anything is rendered, a track whose tempo, metre or key differs from the set, whose loop is
   not a whole number of bars, or that declares `LAYERS` or `VARIANTS` is refused. The whole set is
-  rendered through one SoundFont, each track with its own `MIX` and `PAN`. Each track is rendered and measured as a full `music` loop, `<output name>-<track>.ogg`, and recorded in
+  rendered through one SoundFont, each track with its own `MIX`, `PAN` and `REVERB`. Each track is rendered and measured as a full `music` loop, `<output name>-<track>.ogg`, and recorded in
   `audio-files.json`; only if all of them pass, `-o` (a `.json` file) receives the set manifest:
   `sample_rate` and, per track, `file`, `loop_samples`, `tempo` and `switch_points` (samples from
   the loop start, each rounded on its own). It ships no switching logic (anti-pillar 2): the
@@ -355,7 +359,22 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   written whole and the report says that nobody heard a track first. Each track has its own melody
   and at least other instruments or another rhythm.
 - In the entries above: the `repeated` category, the printed shape and the recipe method of
-  `sfx-plinkfx`, the lint findings on high instruments and silent drums, the quietest passage.
+  `sfx-plinkfx`, the lint findings on high instruments and silent drums, the quietest passage, the
+  warning on a track close to mono.
+- **Reverb and width** (`REVERB` in the song file, see
+  [score-format.md](../score-format.md#reverb)): how much of each instrument goes into FluidSynth's
+  stereo reverb, with the size and level of the room. It applies to loops, layers, variants, the
+  tracks of a set and pieces; a song without it renders as before. In a loop, up to 30 s of
+  tail is mixed back onto the start, and the render names an instrument that still rings then,
+  whose rest is cut. The skill gives every style that is not dry a reverb, with the bass and
+  the kick nearly dry. When the width carries its warning, it widens the track and renders again,
+  or names the warning and why it stays.
+- **Arrangement guide** (`skills/music-soundfont/arrangement.md`): read before the song is written,
+  unattended too. It covers the role of each instrument, kept from start to end, a regular bass
+  figure, and the sound and phrasing of the lead. In an interactive session, the skill offers two
+  short samples of a bowed or wind lead on two presets. It measures the lead against each other
+  instrument at its level in the mix, and lowers, thins out or moves one that is as loud. These are
+  principles, not checks: the user's request, then the style, win over them.
 - **Piece** (`music-soundfont`, `render_music.py --piece`, see
   [score-format.md](../score-format.md#loop-or-piece)): a track that plays once, with an intro, a
   build and an ending (cutscene, trailer, credits, sometimes a menu theme). The render keeps what
@@ -371,7 +390,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   reads the picture itself and marks each doubt. The skill plays the corrected melody alone
   (`render_music.py --preview`, kept in `preview/`, neither measured against the checks nor
   recorded in the manifest), says in plain words what it corrected or guessed, and asks one
-  question: is it your tune? Only then does it write the song, which keeps the theme, continues it
+  question: is it your tune? Only then does it write the song, which keeps the theme (on an
+  instrument that sustains, a note the voice cut short is held until the next one), continues it
   and brings it back. A user who asks for exact notes corrects them as text, and they enter the song
   unchanged. Unattended, a melody nobody confirmed is never used as the user's.
 - **Blind test** (`scripts/blind_test.py`, protocol in [blind-test.md](../blind-test.md)): a tool
@@ -561,7 +581,8 @@ plugin (the user provides the recordings), and runtime playback logic (anti-pill
 ## Trade-offs
 
 - **Simple mix by default.** ffmpeg sets a gain and a stereo position (`PAN`, a level per
-  channel, not a spatial effect) per instrument and the loudness target, with no effects. A polished mix needs Reaper (optional) or the human.
+  channel, not a spatial effect) per instrument and the loudness target. The only effect is
+  FluidSynth's reverb (`REVERB`): no equaliser, no compression. A polished mix needs Reaper (optional) or the human.
 - **Layer fidelity versus file size.** Layers only sum back to the loop as closely as the lossy
   Vorbis encoding allows, so a layered song and its layers are encoded at quality 10, about
   3 times larger than the quality 5 of a plain loop.
