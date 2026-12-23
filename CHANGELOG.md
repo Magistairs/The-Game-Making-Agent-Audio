@@ -5,6 +5,58 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.6.0] - 2026-12-23
+
+The plugin is still a work in progress: expect changes.
+
+### Before you update
+
+- **Removed:** the plugin no longer does anything about licences: no question, refusal, record,
+  check or credit line. The licences of your SoundFonts and recordings are yours to manage.
+- **Changed:** the project file `audio-licences.json` is now `audio-files.json`. An existing file is
+  still read, and is renamed the next time the plugin writes to it. Every entry and field is kept,
+  the licences you filled in included.
+- **Changed:** if you call the scripts yourself, `licences.py` is now `audio_files.py`, without its
+  `credits` command, and `sfx_layers.py excerpt` takes an optional `--source-file` instead of
+  `--source`, `--licence` and `--attribution`.
+
+### Music
+
+- **Added:** hum a melody. Claude reads the notes of your recording, corrects an inaccurate voice,
+  plays the melody back and asks whether it is still your tune. It then continues and arranges it.
+- **Added:** give a picture of a rough score. Claude shows you the melody it read and plays it for
+  you to confirm before it writes the song.
+- **Added:** a track can be a piece that plays once, with a beginning, a build and an ending,
+  instead of a loop.
+- **Added:** a song can set the reverb of each instrument with `REVERB`. A song without it keeps the
+  same settings as before.
+- **Added:** an arrangement guide: roles kept from start to end, a regular bass, and the choice,
+  phrasing and level of the lead.
+- **Added:** `render_music.py --lead` prints the level of each instrument against the lead, and
+  `render_music.py --presets` lists the instruments of a SoundFont.
+- **Added:** `measure.py --category music` warns when a track is close to mono. It never fails the
+  check.
+- **Added:** moods that share a theme come with one file that chains them, to hear the changes.
+- **Changed:** a high melody, silent drums or a quiet passage are reported to you, and the music is
+  changed for them only when you ask.
+
+### Sound effects
+
+- **Changed:** `sfx-plinkfx` starts from the closest sound of the catalogue and can print its
+  parameters (`--show`). The shotgun recipe is now one possible start among others.
+- **Changed:** the sound design guide gives principles to choose from instead of the values of one
+  game.
+
+### Listening and setup
+
+- **Added:** each hand-over comes with an M4A copy when the session can send files, because some
+  phones cannot read OGG.
+- **Changed:** Claude never plays a sound on your computer unless you ask.
+- **Changed:** Claude asks you to rename an input file whose name is unsafe in a command, instead of
+  using it.
+- **Fixed:** when mido is missing, the music scripts print its install line instead of an error
+  trace.
+
 ## [v0.5.0] - 2026-12-22
 
 The plugin is still a work in progress: expect changes.
@@ -166,6 +218,7 @@ A small update. The plugin is still a work in progress: expect changes.
 - **Changed:** Claude hands over audio files as clickable links to the OGG.
 - **Fixed:** the SoundFont download link for Windows.
 
+[v0.6.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.5.0...v0.6.0
 [v0.5.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/Magistairs/The-Game-Making-Agent-Audio/compare/v0.2.1...v0.3.0

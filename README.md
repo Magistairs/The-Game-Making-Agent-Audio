@@ -64,7 +64,7 @@ two blades ringing and scraping ([recipe](examples/sfx/sword-clash.json)), and
 [shotgun-low.ogg](https://github.com/Magistairs/The-Game-Making-Agent-Audio/raw/main/examples/shotgun-low.ogg),
 a low, short shot made to repeat ([recipe](examples/sfx/shotgun-low.json)).
 
-> **Status: early (0.5.0).** Four processes work: synthesised sound effects, sound effects from layers of
+> **Status: early (0.6.0).** Four processes work: synthesised sound effects, sound effects from layers of
 > recordings, SoundFont music and adaptive music.
 > Linux and Windows. Expect changes.
 
