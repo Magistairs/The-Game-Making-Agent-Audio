@@ -61,8 +61,9 @@ ask for it.
    ```
 
    The preview gets no entry in `audio-files.json`, so it stays in `preview/`: never put it
-   under `assets/audio/` or `audio/`, where `audio_files.py check` wants an entry per file. Link
-   it as in step 7 of the skill and offer to play it (`ffplay -nodisp -autoexit "<file>"`).
+   under `assets/audio/` or `audio/`, where `audio_files.py check` wants an entry per file. Hand
+   it over as in step 7 of the skill: the file itself in the conversation, or, when the session has
+   no tool that sends files, its link and an offer to play it (`ffplay -nodisp -autoexit "<file>"`).
 2. **Say what was corrected or guessed,** in plain words and by place in the tune, not by note
    name: "near the end, one note was a little too low: I raised it", "I could not read the
    third note of your picture: I guessed it". Say so too when nothing was.

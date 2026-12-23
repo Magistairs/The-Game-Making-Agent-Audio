@@ -23,9 +23,10 @@ The plugin is still a work in progress: expect changes.
 ### Music
 
 - **Added:** hum a melody. Claude reads the notes of your recording, corrects an inaccurate voice,
-  plays the melody back and asks whether it is still your tune. It then continues and arranges it.
-- **Added:** give a picture of a rough score. Claude shows you the melody it read and plays it for
-  you to confirm before it writes the song.
+  gives you the melody alone to hear and asks whether it is still your tune. It then continues and
+  arranges it.
+- **Added:** give a picture of a rough score. Claude gives you the melody it read to hear, says what
+  it guessed, and asks whether it is your tune before it writes the song.
 - **Added:** a track can be a piece that plays once, with a beginning, a build and an ending,
   instead of a loop.
 - **Added:** a song can set the reverb of each instrument with `REVERB`. A song without it keeps the
@@ -49,7 +50,8 @@ The plugin is still a work in progress: expect changes.
 
 ### Listening and setup
 
-- **Added:** Claude sends the OGG in the conversation when the session can send files.
+- **Added:** Claude puts each finished OGG in the conversation, so that you can hear it from a phone.
+  It gives a link to the local file alone only when the session cannot send files.
 - **Changed:** Claude never plays a sound on your computer unless you ask.
 - **Changed:** Claude asks you to rename an input file whose name is unsafe in a command, instead of
   using it.
