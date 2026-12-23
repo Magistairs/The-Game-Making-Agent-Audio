@@ -1,6 +1,6 @@
 ---
 name: music-soundfont
-description: Use when composing a standalone music track or looping theme. Write the score in code, render with a SoundFont and FluidSynth, measure the OGG and record it in the project.
+description: Use when composing a standalone music track or looping theme, from a brief, a hummed recording or a picture of a score. Write it in code, render it with a SoundFont, measure the OGG and record it.
 ---
 
 # Music through a SoundFont
@@ -96,6 +96,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
       - **Keep the theme:** same contour (each rise, fall and repeated note) and same rhythm. You
         may move the whole of it by the same number of semitones, to suit the instrument or the key
         of the song; say so in the hand-over. A rest may follow its last note, to fill the bar.
+        A voice closes its notes early: a short rest read inside a phrase is usually not part of
+        the rhythm. On an instrument that sustains (bowed, wind, organ), hold the note until the next
+        one starts, and let the last note of a phrase ring its full length, never cut short.
       - **Continue it:** state the theme first, then compose the continuation from its motifs and
         rhythm, with the chords and the other instruments around it.
       - **Bring it back** before the loop point, recognisable, so that the loop leads from the
@@ -195,6 +198,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    arranged three ways; its tempos differ, do not copy that).
    With a direction file, these moods are the `moods` of its style, each with its tempo and key;
    when they cannot crossfade, tell the user (changing them is a change of direction).
+   Hand over, besides the loops, one file that plays them one after the other, so that the user
+   hears the changes: *Preview the changes* in step 5 of
+   `${CLAUDE_PLUGIN_ROOT}/skills/music-adaptive/SKILL.md`.
 3. **Choose a SoundFont** that fits the game (with a direction file: the style's), among the installed
    ones (`setup_check.py` lists them). An installed SoundFont is used at once: it needs no entry
    in `audio-files.json`, and the render adds it.
