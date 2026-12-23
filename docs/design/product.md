@@ -276,9 +276,10 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
 - **Hand-over** (every process skill): each output OGG, the file the game plays, is put in the
   conversation with the session's tool that sends files, with a Markdown link to its absolute
   `file://` path (a bare URL is often not clickable in a terminal). The link is given alone only
-  when the session has no such tool, since the user may be on a phone. Then, in an interactive
-  session, the skill (except `sfx-layers`) offers to play the file with `ffplay`. It never plays
-  a sound unasked, since the user may be away from the machine, and never gives a verdict.
+  when the session has no such tool, since the user may be on a phone; in that case, in an
+  interactive session, the skill (except `sfx-layers`) also offers to play the file with `ffplay`.
+  It never plays a sound unasked, since the user may be away from the machine, and never gives a
+  verdict.
   To compare several sounds, or a new sound with the game's current one, `sfx-plinkfx` and
   `sfx-layers` build a listening page (above). With a current sound, `sfx-plinkfx` reports each
   candidate's difference in maximum momentary loudness (in true peak under 0.4 s in `ui` and
