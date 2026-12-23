@@ -94,8 +94,8 @@ What it changes in the method:
 - **A change that moves the numbers the right way can still be refused.** Two candidates had
   the high band of the kept one and were refused: the low and middle bands and the `ring`
   differed. Compare the whole shape, never one line of it.
-- **For a shot or a dry hit that repeats, start from `shotgun-low.json`** instead of the
-  catalogue `shotgun` or `gunshot`: copy it into `audio/sfx/` of the project and change it
+- **For a shot or a dry hit that repeats, `shotgun-low.json` is one possible start**, next to
+  the closest catalogue sound: copy it into `audio/sfx/` of the project and change it
   from there. It is a band of noise from 250 to 1700 Hz that closes to 500 Hz, a `sine` that
   falls from 190 to 70 Hz, and a quiet band of `pink` noise around 800 Hz, with a short `verb`.
 

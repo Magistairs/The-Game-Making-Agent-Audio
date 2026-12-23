@@ -71,22 +71,20 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
 
    Phone and laptop speakers play almost nothing under about 200 Hz: a bass or drum part that
    must be heard there also needs energy between about 200 and 600 Hz (picked bass, low toms).
-   In gameplay music, keep the beat going through every section unless a break is wanted: a
-   section without it is heard as a hole.
+   Decide from the brief where the beat plays and where it rests: in gameplay music a rest can be
+   heard as a hole, or be the tension that a stealth or horror track wants.
 
    **Lint the song before rendering** (after the cautions of steps 3, names, and 4, Python code,
    `python` on Windows): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lint_score.py" "audio/src/theme.py"`
    prints one line per fault its notes show
    ([Lint](../../docs/score-format.md#lint)). Change the song for each finding, or keep it when
-   the style wants it. `high register` (a synth lead that lives at or above G5 was refused by ear as
-   shrill: move it an octave down first, and only then choose a softer instrument; a piano
-   in that register was liked) and
-   `silent drums` (a rest of more than 2 bars is heard as a hole in gameplay music) are the two
-   a listener notices first: fix them unless the brief asks for that sound. In a piece, drums may
-   rest in the intro and the ending, and a finding `across the loop point` does not apply. A
+   the style wants it, except for `high register` and `silent drums`: these are matters of taste,
+   so change nothing for them unless the brief or the user asks. Name them in the hand-over with
+   their instrument and place, and let the user decide after listening. In a piece, a finding
+   `across the loop point` does not apply. A
    finding never blocks a render; name each finding you kept, and why, in the hand-over.
-   A finding on the user's own melody (typed, or from a recording or a picture), `high
-   register` included, is named to them and never fixed without asking.
+   A finding on the user's own melody (typed, or from a recording or a picture)
+   is named to them and never fixed without asking.
 
    With a direction file, check the song before rendering, after the cautions of steps 3 (names)
    and 4 (Python code, `python` on Windows). Fix a `FAIL` in the song, or ask the user before
@@ -148,7 +146,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    **Close to mono.** When the `side under mid` line of the render carries a warning, widen the track
    and render again. `PAN` alone may not be enough: place the parts further apart (0.6 to 0.9 on each
    side, not 0.3), write a second part that answers or doubles the first on the other side, raise the
-   `REVERB` sends and `size`, and lower a centred part that covers the rest with `MIX`. If you keep
+   `REVERB` sends and `size`, and lower a centred part that covers the rest with `MIX`. The limit
+   of the warning (12 dB) is a starting point, not a rule. If you keep
    the warning (the style or the brief wants it), name it in the hand-over with the reason.
 6. **Fix a failed check** (exit 1: nothing is written or recorded, so an older file of that name
    stays: look at the exit code before you hand over or reuse the file):
@@ -177,13 +176,10 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    [melody.md](melody.md#hand-over) lists. Name the style and
    mood of the direction used, or say that the project has no audio direction.
    Read the `quietest passage` line of the measurements: how far the quietest 3 s of the track
-   are under its loudness as a whole, and when. In a loop, a passage more than 3 LU under was heard as a
-   hole in gameplay music (one game, one owner: 3.7 LU sent back, 1.6 LU and less kept). Fill
-   it before the hand-over (an instrument that rests there, a beat that stops), unless the
-   brief asks for a quiet passage. Name it to the user with its time in every case: filled,
-   kept on purpose, or still more than 3 LU under after you tried. In a piece, never fill it:
-   report it with its time, and say whether it is the intro, the ending (often, since the last
-   note dies away there) or a passage in between. If the user finds
+   are under its loudness as a whole, and when. Report both to the user in every case, with what
+   causes it (an instrument that rests there, a beat that stops; in a piece, often the intro or
+   the ending, where the last note dies away). It can be heard as a hole or as a wanted rest: the
+   user decides, so fill it only when the brief or the user asks. If the user finds
    the music too high or shrill, move the melody and arpeggios down an octave in every section,
    layer and track that plays them (capping only the top notes is too little), and replace a
    bright program. If the user hears clipping or dropouts the measurements do not show, check

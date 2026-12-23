@@ -112,10 +112,12 @@ the shell expands the command first.
    per second (then `--fastest 0.33`) and a volume that falls as the cadence rises. The page
    plays at a constant volume.
 
-5. When no catalogue sound fits, make a recipe of the project. For a shot or a dry hit that
-   repeats, start from `${CLAUDE_PLUGIN_ROOT}/examples/sfx/shotgun-low.json`, a recipe kept
-   after listening. Otherwise start from the closest catalogue sound, `<sound>`: print it
-   (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and Windows):
+5. When no catalogue sound fits, make a recipe of the project. Start from the closest catalogue
+   sound, `<sound>`. For a shot or a dry hit that repeats,
+   `${CLAUDE_PLUGIN_ROOT}/examples/sfx/shotgun-low.json` (low and short, kept in one game) is
+   another possible start: take the one closer to the request, or offer a candidate from each.
+   Print the catalogue sound (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and
+   Windows):
 
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_plinkfx.py" --show <sound>
