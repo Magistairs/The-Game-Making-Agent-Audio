@@ -74,8 +74,8 @@ DRY = ["synth.reverb.active=0"]
 def test_the_skill_preview_is_written_outside_the_assets_and_not_recorded(
     monkeypatch, tmp_path, commands
 ):
-    skill = Path(__file__).resolve().parents[2] / "skills/music-soundfont/SKILL.md"
-    text = re.sub(r"\\\n\s*", "", skill.read_text(encoding="utf-8"))
+    guide = Path(__file__).resolve().parents[2] / "skills/music-soundfont/melody.md"
+    text = re.sub(r"\\\n\s*", "", guide.read_text(encoding="utf-8"))
     (line,) = [l for l in text.splitlines() if "render_music.py" in l and "--preview" in l]
     args = shlex.split(line)[2:]
     args = [{"<project folder>": ".", "<name of the SoundFont>": "font.sf2"}.get(a, a) for a in args]
