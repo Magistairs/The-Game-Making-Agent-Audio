@@ -149,9 +149,10 @@ Open Claude Code in your game project and ask, in your own words:
    recipe of your project in `audio/sfx/` and changes it from what you hear.
 3. **"Make a short calm music loop for the village."** The `music-soundfont` skill first agrees
    the music style with you and records it in `audio/audio-direction.json` (defaults per style),
-   lets you choose each track's genre, SoundFont, instruments, tempo and melody (typed, hummed
-   into a recording, or read from a picture of a rough score, and confirmed by you; each can be
-   skipped), then writes the song as a Python file and renders a measured OGG loop.
+   lets you choose each track's genre, SoundFont, instruments, tempo and melody (each can be
+   skipped), then writes the song as a Python file and renders a measured OGG loop. You can type
+   the melody, hum it into a recording or give a picture of a rough score. A hum may be
+   inaccurate: Claude corrects it, asks whether it is still your tune, then continues it.
 
 Then listen to both, and ask for changes: the song is code, so "slower", "add a flute" or
 "a darker variant for the night" are cheap edits.
@@ -231,6 +232,11 @@ python3 scripts/picture.py <file> <output.png> [--against <other file>]
 # Write a page that repeats one sound at a rising cadence, to choose between candidates by ear
 # (--candidate is repeated; --start and --fastest are the seconds between two plays)
 python3 scripts/listening_page.py <page.html> --title <title> --candidate <file> <label> [--current <file>] [--music <file>] --start 0.6 --fastest 0.33
+
+# Compare tracks made with and without the plugin, blind and at equal loudness: write the page and
+# its key, then count the answers (protocol: docs/blind-test.md)
+python3 scripts/blind_test.py make <page.html> <key.json> --pair <with> <without> [--pair ...] [--seed <number>]
+python3 scripts/blind_test.py count <key.json> <answers.txt>
 
 # Check that every audio file and SoundFont of a project has a manifest entry
 python3 scripts/audio_files.py check <project>

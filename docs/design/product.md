@@ -88,7 +88,8 @@ Anti-pillars:
   `audio/src/` and `assets/audio/`), with the manifest `audio-files.json` at its
   root ([audio-files.md](../audio-files.md)).
 - The user chooses the sound of each track: genre, SoundFont, instruments, tempo, and melody
-  (typed as notes) if they have one. `music-soundfont` proposes 2 or 3 options that fit the
+  if they have one (typed as notes, hummed into a recording or read from a picture of a rough
+  score). `music-soundfont` proposes 2 or 3 options that fit the
   genre, plus "choose for me" ([decision](decisions.md)). `music-soundfont` asks for them in an
   interactive session; unattended, it asks nothing (see [Main features](#main-features)).
   `music-adaptive` gathers the same choices; for a track set, the SoundFont, tempo and metre are
@@ -151,17 +152,18 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   sound the user already chose, if any. After two rounds still heard as artificial on a shot, an
   explosion or a heavy impact, the skill offers `sfx-layers`.
 - **`music-soundfont`** (`skills/music-soundfont/`, `scripts/render_music.py`): the skill
-  first gathers the brief (style, use in the game, mood, approximate loop length, and whether
-  the loop must crossfade with another loop of the project), asking for what is missing or,
+  first gathers the brief (style, use in the game, mood, approximate length, whether the track
+  loops or is a piece that ends (M3, below), and whether a loop must crossfade with another loop
+  of the project), asking for what is missing or,
   unattended, taking it from the design documents or assuming it and saying so. It takes
   the SoundFont, instruments, tempo range and key from the audio direction file; without one, it
   proposes them to the user and records them once agreed (unattended, it picks instruments that
   fit the style). In an interactive session it then has the user choose, for each track, the
   genre, SoundFont, instruments and tempo (2 or 3 options and "choose for me", one answer may
-  hand over the rest) and optionally a typed melody (notes such as `C4 D4 E4`) that becomes the
-  song's theme; it skips what the request settles, offers no choice that breaks the crossfade
+  hand over the rest) and optionally a melody that becomes the song's theme (typed notes such as
+  `C4 D4 E4`, or read from a recording or a picture: M3, below); it skips what the request settles, offers no choice that breaks the crossfade
   of two loops (see [Interface](#interface)). It then writes the
-  song, with a melody of its own when none was typed, and runs the score lint (below) before the
+  song, with a melody of its own when none was given, and runs the score lint (below) before the
   render: it changes the song for each finding, or keeps it when the style wants it and names it
   in the hand-over. Moods of one theme that the game crossfades between are written from the
   first song file: same key, chord progression bar for bar, tempo (or a 2:1 ratio), loop length
@@ -207,7 +209,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   `<file>: <message>`, and exit code 2, in `score.py` and `render_music.py` alike. This is the
   first step of the music process. Without mido, `score.py`, `render_music.py`, `lint_score.py`
   and `direction.py` still print their help, and give its install line with exit code 2 when they
-  need it.
+  need it; `rebuild.py` still renders the sound effects, and names each song it skips with that
+  line (exit code 1).
 - **Score lint** (`scripts/lint_score.py`, see [score-format.md](../score-format.md#lint)):
   before any render, prints one line per fault of writing that a song's notes show: notes out
   of the key's scale, flat velocity across the song, chords in the low register, an instrument
@@ -226,8 +229,8 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   the first write renames it; fields the user added to an entry are kept.
 - **Rebuild** (`scripts/rebuild.py`, see
   [audio-files.md](../audio-files.md#rebuilding)): renders every `sfx` and `music`
-  entry of a project's manifest again from its recorded source, with the script that made it,
-  and prints one line per file: `same`, `changed` (duration, true peak and loudness before and
+  entry of a project's manifest again from its recorded source, with the script that made it
+  (a music entry without `loop` is a piece), and prints one line per file: `same`, `changed` (duration, true peak and loudness before and
   after) or `skipped: <reason>`. Without `--check` it replaces a changed file and updates its
   entry; with `--check` it renders to a temporary folder and changes nothing. `--only` takes a
   manifest path or a `*`/`?` pattern. An entry missing a needed key (`source`, `category`, one
@@ -274,8 +277,10 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   `impact`), and its spectral centre and high band against that sound. `music-soundfont` and `music-adaptive` also report the
   measured values and what to listen for, with the style and mood of the audio direction used
   (or that the project has none). `music-soundfont` also names the instruments, the SoundFont, the
-  tempo and who chose the melody (the user or the agent), and any passage more than 3 LU under
-  the whole loop, which it first tries to fill unless the brief asks for it, and `music-adaptive` asks the user to hear the layers alone
+  tempo and who chose the melody (the user or the agent, and for a recording or a picture which
+  notes were corrected), and any passage more than 3 LU under the whole loop, which it first tries
+  to fill unless the brief asks for it (in a piece it only reports the quietest passage), and
+  `music-adaptive` asks the user to hear the layers alone
   and together, each variant, and each loop of a track set. When the game will fade layers or
   switch tracks, it also gives one preview OGG, kept outside the game's assets, that plays
   these changes, with the time of each. When the
@@ -351,8 +356,28 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   and at least other instruments or another rhythm.
 - In the entries above: the `repeated` category, the printed shape and the recipe method of
   `sfx-plinkfx`, the lint findings on high instruments and silent drums, the quietest passage.
-
-Not built yet: the melody from a voice recording or a picture.
+- **Piece** (`music-soundfont`, `render_music.py --piece`, see
+  [score-format.md](../score-format.md#loop-or-piece)): a track that plays once, with an intro, a
+  build and an ending (cutscene, trailer, credits, sometimes a menu theme). The render keeps what
+  rings after the last note instead of mixing it back onto the start, then ends in silence. It is
+  measured like a loop but for the seam, and its manifest entry has no `loop`. A song with `LAYERS`
+  or `VARIANTS`, and a track set, are refused. The loop stays the default, and the rule for
+  gameplay music.
+- **Melody from a recording or a picture, a prototype** (`music-soundfont`): the user hums their
+  tune (one voice, 60 s at most) or gives a picture of a rough score (one melody line, or note
+  names). `scripts/hum_notes.py` ([hum-notes.md](../hum-notes.md)) reads the recording on the
+  user's machine, at a tempo they give, and prints the notes; Claude reads the picture itself and
+  marks each doubt. The skill shows the notes, plays the melody alone
+  (`render_music.py --preview`, kept in `preview/`, neither measured against the checks nor
+  recorded in the manifest), and writes the song only once the user confirms or corrects them; the
+  confirmed notes enter it unchanged. Unattended, notes nobody confirmed are never used as the
+  user's melody. `hum_notes.py --correct` also prints a reading corrected to the key; the skill does
+  not use it yet.
+- **Blind test** (`scripts/blind_test.py`, protocol in [blind-test.md](../blind-test.md)): a tool
+  for the owner of this plugin, which no skill calls. Before a release, it puts pairs of tracks made
+  with and without the plugin on one HTML page, at equal loudness and in a random order, with the
+  key in a separate file, then counts the owner's answers. It never judges a track itself
+  (anti-pillar 1).
 
 **Music process.** Claude writes the song as code. The code is rendered to MIDI, then each
 instrument is rendered through a soundfont, and a script mixes the stems and exports the
@@ -393,8 +418,8 @@ tools are installed.
 
 - About 7 processes (the table above) and one shared measurement tool.
 - Outputs: WAV source renders and OGG (or the format the project asks for) game assets.
-- Later: a melody given as a hummed recording or a picture of a rough score, first tried as a
-  prototype in M3 ([decision](decisions.md)).
+- A melody given as a hummed recording or a picture of a rough score: a prototype in M3
+  ([decision](decisions.md)), whose adoption is not settled (see [Third milestone](#third-milestone)).
 - Out of scope: voice acting and TTS, 3D or spatial audio, any runtime engine.
 
 ## Platforms
@@ -483,7 +508,11 @@ those listening rounds taught into the processes.
 - **Music.** The faults that listening found (melodies and arpeggios too high, a passage clearly
   quieter than the rest) are reported by the tools before a loop is handed over, and one track of
   a set is approved by ear before the others are written.
-- **Melody from a voice recording or a picture, a prototype** (decision of 2026-12-15).
+- **Melody from a voice recording or a picture, a prototype** (decision of 2026-12-15). Built and
+  merged on 2026-12-22. Two real recordings of an untrained voice were tried, neither read fully
+  right ([hum-notes.md](../hum-notes.md#how-far-it-has-been-tried)), and the reading of gliding
+  notes added since was not tried on them again. Open choice for the human: whether the prototype is
+  adopted, changed or dropped, and after which trial. Placeholder: it stays available as a prototype.
 
 How it is judged: the number of listening rounds before the owner accepts a sound, and whether
 the sound stays in the game. This is one owner's ear on a few kinds of sound: a value learned
@@ -499,7 +528,9 @@ plugin (the user provides the recordings), and runtime playback logic (anti-pill
   faked). Details: [tests.md](tests.md).
 - Functional test: in an empty sample project, each process produces its output, and the
   output is measured against thresholds.
-- Listening is human, once per PR that touches sound.
+- Listening is human, once per PR that touches sound. Before a release, the owner also runs the
+  [blind test](../blind-test.md); a release where the tracks made without the plugin win needs
+  their explicit decision.
 
 ## Invariants
 
@@ -507,6 +538,10 @@ plugin (the user provides the recordings), and runtime playback logic (anti-pill
   leaves the project unchanged.
 - Every file a process writes gets its entry in `audio-files.json`, with the SoundFonts it
   used. The fields that the user added to an entry are never deleted.
+- One exception to both rules above: the preview of a melody to confirm, kept in `preview/`,
+  outside the game's audio folders.
+- A recording of the user's voice is read where it is: never copied into the project nor sent to an
+  online service.
 - The plugin neither refuses, asks for, records nor reports a licence (pillar 3).
 - No skill or script installs a tool or downloads anything: they say what is missing and
   give the install line.

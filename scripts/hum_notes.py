@@ -38,6 +38,20 @@ BRIDGED_FRAMES = 2
 # just after, within so many frames (200 ms). The tremolo that comes with a vibrato is smaller.
 DIP_RATIO = 0.6
 DIP_FRAMES = 10
+# A glide: a note of 400 ms at most that leaves the pitch it was attacked on while it fades, to
+# less than this share of its loudest frame. Under 260 ms, a vibrato looks the same: the pitch
+# of the note stays the median.
+MIN_GLIDE_FRAMES, MAX_GLIDE_FRAMES = 13, 20
+FADE_RATIO = 0.8
+# The attack is read on its steadiest frames, so many of them (60 ms).
+ATTACK_FRAMES = 3
+# What follows an attack is a note, not the end of a glide, when its pitch stays within this range,
+# in semitones, for a sixteenth (80 ms at least, longer than a glide stays at its top), or when most
+# of the change of pitch takes 60 ms: a glide is slower.
+HELD_RANGE = 0.1
+MIN_HELD_FRAMES = 4
+STEP_FRAMES = 3
+STEP_SHARE = 0.75
 NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 # The correction (--correct).
@@ -146,9 +160,77 @@ def dips(levels, start, end, shortest):
     return cuts
 
 
-def notes(found, levels, sixteenth):
+def spread(values):
+    return max(values) - min(values)
+
+
+def is_sung_note(before, after, held):
+    """Whether the pitches `after` are a note of their own, not the end of a glide."""
+    if len(after) < held:
+        return False
+    steady = max(MIN_HELD_FRAMES, held)
+    if any(spread(after[i : i + steady]) <= HELD_RANGE for i in range(len(after) - steady + 1)):
+        return True
+    # Around the change of note only: a voice often drops at the very end of a glide.
+    around = before[-STEP_FRAMES - 1 :] + after[: STEP_FRAMES + 1]
+    step = max(abs(b - a) for a, b in zip(around, around[STEP_FRAMES:]))
+    return step >= STEP_SHARE * spread(before + after)
+
+
+def join_glides(segments, raw, levels, held):
+    """The segments, the end of a glide joined to its attack; `held` frames make a note."""
+    joined = []
+    for start, end, run in segments:
+        if joined:
+            first, last, attack = joined[-1]
+            before = [pitch for pitch in raw[first:last] if pitch is not None]
+            after = [pitch for pitch in raw[start:end] if pitch is not None]
+            if (
+                start - last <= BRIDGED_FRAMES
+                and end - first <= MAX_GLIDE_FRAMES
+                and len(attack) >= ATTACK_FRAMES
+                and statistics.median(levels[start:end]) < FADE_RATIO * max(levels[first:last])
+                and not is_sung_note(before, after, held)
+            ):
+                joined[-1][1] = end
+                continue
+        joined.append([start, end, run])
+    return joined
+
+
+def attack_pitch(raw, levels, start, end):
+    """The pitch a note was attacked on when it is a glide, None when it is not."""
+    if not MIN_GLIDE_FRAMES <= end - start <= MAX_GLIDE_FRAMES:
+        return None
+    middle = (start + end) // 2
+    early = [pitch for pitch in raw[start:middle] if pitch is not None]
+    late = [pitch for pitch in raw[middle:end] if pitch is not None]
+    if not early or not late:
+        return None
+    loudest = max(range(start, end), key=levels.__getitem__)
+    loud = FADE_RATIO * levels[loudest]
+    if (
+        abs(statistics.median(late) - statistics.median(early)) <= SAME_NOTE
+        or loudest >= middle
+        or statistics.median(levels[middle:end]) >= loud
+    ):
+        return None
+    # The loud frames only: a quiet scoop up to the note is not its attack.
+    attack = [
+        pitch
+        for pitch, level in zip(raw[start:middle], levels[start:middle])
+        if pitch is not None and level >= loud
+    ]
+    windows = [
+        attack[i : i + ATTACK_FRAMES] for i in range(max(1, len(attack) - ATTACK_FRAMES + 1))
+    ]
+    steadiest = min(windows, key=spread) if attack else early
+    return statistics.median(steadiest)
+
+
+def notes(raw, levels, sixteenth):
     """The notes as (first frame, end frame, fractional MIDI number), none under a sixteenth."""
-    found = smooth(found)
+    found = smooth(raw)
     segments = []  # a segment is [first frame, end frame, pitches]
     for i, pitch in enumerate(found):
         if pitch is None:
@@ -165,11 +247,13 @@ def notes(found, levels, sixteenth):
             segments.append([i, i + 1, [pitch]])
     hop = HOP / RATE
     kept = []
-    for start, end, run in segments:
+    # One frame less than a sixteenth: the first frame of a legato note still hears the one before.
+    held = max(ATTACK_FRAMES, round(sixteenth / hop) - 1)
+    for start, end, run in join_glides(segments, raw, levels, held):
         # One frame of tolerance: the edges of a note are measured no better.
         if (end - start) * hop < sixteenth - hop:
             continue
-        pitch = statistics.median(run)
+        pitch = attack_pitch(raw, levels, start, end) or statistics.median(run)
         if kept and round(kept[-1][2]) == round(pitch):
             between = found[kept[-1][1] : start]
             if len(between) <= BRIDGED_FRAMES or None not in between:
@@ -185,7 +269,8 @@ def notes(found, levels, sixteenth):
             continue
         for first, last in itertools.pairwise([start, *cuts, end]):
             part = [value for value in found[first:last] if value is not None]
-            result.append((first, last, statistics.median(part or [pitch])))
+            attack = attack_pitch(raw, levels, first, last)
+            result.append((first, last, attack or statistics.median(part or [pitch])))
     return result
 
 

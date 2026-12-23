@@ -32,6 +32,12 @@ def test_the_excerpt_command_takes_the_source_from_a_file():
         assert rule in text, rule
 
 
+def test_a_hummed_melody_is_read_with_the_correction():
+    text = (ROOT / "skills" / "music-soundfont" / "SKILL.md").read_text(encoding="utf-8")
+    [reading] = [command for command in commands(text) if "hum_notes.py" in command]
+    assert reading.endswith(" --correct")
+
+
 def test_skill_commands_quote_every_path():
     assert unquoted_paths("`ffplay <file>`\n```sh\nrender \\\n    -o assets/theme.ogg\n```\n") == [
         "assets/theme.ogg",
