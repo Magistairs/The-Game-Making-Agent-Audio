@@ -48,3 +48,9 @@ This is guidance for choosing examples. The current milestone stays unchanged.
 - **Why:** users may make sounds for themselves or for a trial, and their licences are theirs to manage. The model sees to it with the user when the subject comes up.
 - **Replaces:** "A missing licence never blocks a render" (2026-12-15), which still recorded an empty licence and kept `licences.py check`; the rule of `sfx-layers` that refuses a recording without a licence; "Output licence" in the process sheets.
 - **Refused:** keeping the refusal for recordings only; optional licence fields with a credits command; removing the project file altogether.
+
+## 2026-12-22 The hummed and pictured melodies are adopted
+- **Decision:** the prototype of a melody from a voice recording (#298) or a picture of a rough score (#297) is adopted, and merged into `develop` (#362). What the user hums or draws is a rough idea: Claude corrects it, continues it and arranges it without distorting it, and asks only whether it is their tune. Exact notes are for a user who asks for them.
+- **Why:** the owner tried both on their own recordings and sketch, and accepted them. Their sung notes are not exact, so confirming each note was the wrong question.
+- **Replaces:** "a prototype for M3" (2026-12-15); the note-by-note confirmation of the prototype.
+- **Refused:** nothing
