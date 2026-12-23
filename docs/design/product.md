@@ -363,16 +363,17 @@ Plus one shared measurement tool used by every process. SFX synthesis is not reb
   measured like a loop but for the seam, and its manifest entry has no `loop`. A song with `LAYERS`
   or `VARIANTS`, and a track set, are refused. The loop stays the default, and the rule for
   gameplay music.
-- **Melody from a recording or a picture, a prototype** (`music-soundfont`): the user hums their
+- **Melody from a recording or a picture** (`music-soundfont`, [decision](decisions.md) of
+  2026-12-22): the user hums their
   tune (one voice, 60 s at most) or gives a picture of a rough score (one melody line, or note
-  names). `scripts/hum_notes.py` ([hum-notes.md](../hum-notes.md)) reads the recording on the
-  user's machine, at a tempo they give, and prints the notes; Claude reads the picture itself and
-  marks each doubt. The skill shows the notes, plays the melody alone
+  names). `scripts/hum_notes.py --correct` ([hum-notes.md](../hum-notes.md)) reads the recording on the
+  user's machine, at a tempo they give, and prints the notes, raw and corrected to the key; Claude
+  reads the picture itself and marks each doubt. The skill plays the corrected melody alone
   (`render_music.py --preview`, kept in `preview/`, neither measured against the checks nor
-  recorded in the manifest), and writes the song only once the user confirms or corrects them; the
-  confirmed notes enter it unchanged. Unattended, notes nobody confirmed are never used as the
-  user's melody. `hum_notes.py --correct` also prints a reading corrected to the key; the skill does
-  not use it yet.
+  recorded in the manifest), says in plain words what it corrected or guessed, and asks one
+  question: is it your tune? Only then does it write the song, which keeps the theme, continues it
+  and brings it back. A user who asks for exact notes corrects them as text, and they enter the song
+  unchanged. Unattended, a melody nobody confirmed is never used as the user's.
 - **Blind test** (`scripts/blind_test.py`, protocol in [blind-test.md](../blind-test.md)): a tool
   for the owner of this plugin, which no skill calls. Before a release, it puts pairs of tracks made
   with and without the plugin on one HTML page, at equal loudness and in a random order, with the
@@ -418,8 +419,8 @@ tools are installed.
 
 - About 7 processes (the table above) and one shared measurement tool.
 - Outputs: WAV source renders and OGG (or the format the project asks for) game assets.
-- A melody given as a hummed recording or a picture of a rough score: a prototype in M3
-  ([decision](decisions.md)), whose adoption is not settled (see [Third milestone](#third-milestone)).
+- A melody given as a hummed recording or a picture of a rough score, adopted in M3
+  ([decision](decisions.md)).
 - Out of scope: voice acting and TTS, 3D or spatial audio, any runtime engine.
 
 ## Platforms
@@ -508,11 +509,10 @@ those listening rounds taught into the processes.
 - **Music.** The faults that listening found (melodies and arpeggios too high, a passage clearly
   quieter than the rest) are reported by the tools before a loop is handed over, and one track of
   a set is approved by ear before the others are written.
-- **Melody from a voice recording or a picture, a prototype** (decision of 2026-12-15). Built and
-  merged on 2026-12-22. Two real recordings of an untrained voice were tried, neither read fully
-  right ([hum-notes.md](../hum-notes.md#how-far-it-has-been-tried)), and the reading of gliding
-  notes added since was not tried on them again. Open choice for the human: whether the prototype is
-  adopted, changed or dropped, and after which trial. Placeholder: it stays available as a prototype.
+- **Melody from a voice recording or a picture, a prototype** (decision of 2026-12-15). Outcome
+  (2026-12-22): adopted after the owner tried it on their own recordings and sketch. The reading of
+  an untrained voice is still imperfect ([hum-notes.md](../hum-notes.md#how-far-it-has-been-tried)),
+  which is why the skill corrects it and asks whether it is their tune.
 
 How it is judged: the number of listening rounds before the owner accepts a sound, and whether
 the sound stays in the game. This is one owner's ear on a few kinds of sound: a value learned
