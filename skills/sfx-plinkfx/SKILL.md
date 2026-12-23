@@ -67,13 +67,16 @@ the shell expands the command first.
    refuses this way to overwrite a sound that `audio-files.json` records from another
    source: add `--replace` only if the user wants to replace that sound.
 
-4. Ask the user to listen to the OGG file, as a Markdown link to its absolute path
-   (`[name.ogg](file:///abs/path/name.ogg)`): a bare URL is often not clickable in a terminal,
-   and some desktops do not open WAV files. When a tool of the session can send files, send the
-   sound too, as an M4A copy made in a temporary folder, since some phones cannot read OGG:
-   `ffmpeg -nostdin -i "<file>" -c:a aac -b:a 192k "<copy>.m4a"`. Otherwise, in an interactive
-   session, offer to play it (`ffplay -nodisp -autoexit "<file>"`), and never play it unasked: the
-   user may be away from the machine. You cannot hear them: never say a sound is good.
+4. **Hand over** each output OGG (some desktops do not open WAV files):
+
+   ```sh
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_copy.py" "<file>"
+   ```
+
+   Give the user the Markdown link it prints and ask them to listen. When a tool of the session
+   can send files, send the M4A copy it prints too (some phones cannot read OGG). Otherwise, in
+   an interactive session, offer to play it (`ffplay -nodisp -autoexit "<file>"`).
+   Never play a sound unasked. You cannot hear it: never say that it sounds good.
 
    **To compare several sounds**, or a new sound with the current one of the game, build the
    listening page with this script, never a page of your own. It plays each sound alone; hearing

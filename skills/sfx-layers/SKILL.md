@@ -78,11 +78,15 @@ command first.
    of range, a sound of that name that has another source: add
    `--replace` only if the user wants to replace it).
 
-6. **Ask the user to listen** to the OGG file, as a Markdown link to its absolute path
-   (`[name.ogg](file:///abs/path/name.ogg)`). When a tool of the session can send files, send it
-   too, as an M4A copy made in a temporary folder, since some phones cannot read OGG:
-   `ffmpeg -nostdin -i "<file>" -c:a aac -b:a 192k "<copy>.m4a"`. Never play it on the machine
-   unasked. You cannot hear it: never say a sound is good,
+6. **Hand over** each output OGG:
+
+   ```sh
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_copy.py" "<file>"
+   ```
+
+   Give the user the Markdown link it prints and ask them to listen. When a tool of the session
+   can send files, send the M4A copy it prints too (some phones cannot read OGG).
+   Never play a sound unasked. You cannot hear it: never say that it sounds good,
    and matching numbers are no proof (see "When to choose it"). To compare versions, or the
    new sound with the current one of the game, build the listening page with this script,
    never a page of your own, from the WAV files (or M4A copies when there is only an OGG):

@@ -232,6 +232,9 @@ python3 scripts/rebuild.py <project> [--check] [--only <path or pattern>]
 # (how to read it: docs/picture.md)
 python3 scripts/picture.py <file> <output.png> [--against <other file>]
 
+# Make the M4A copy of a sound in a temporary folder, and print the link to the original
+python3 scripts/listening_copy.py <file>
+
 # Write a page that repeats one sound at a rising cadence, to choose between candidates by ear
 # (--candidate is repeated; --start and --fastest are the seconds between two plays)
 python3 scripts/listening_page.py <page.html> --title <title> --candidate <file> <label> [--current <file>] [--music <file>] --start 0.6 --fastest 0.33

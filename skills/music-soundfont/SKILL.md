@@ -159,14 +159,19 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    role they gave (who plays the melody, the bass, the accents) in every section of the `form`.
    Fix what differs and render again, or name the difference in the hand-over.
 
-   **Hand over** the file. You cannot hear it: never say it sounds good. Give it as a Markdown link
-   to its absolute path (`[theme.ogg](file:///abs/path/theme.ogg)`; a bare URL is often not
-   clickable in a terminal). When a tool of the session can send files, send it too, as an M4A
-   copy made in a temporary folder, since some phones cannot read OGG:
-   `ffmpeg -nostdin -i "<file>" -c:a aac -b:a 192k "<copy>.m4a"`. The copy is for listening only:
-   AAC can add a short gap at the loop point, so say that the seam is judged on the OGG. Otherwise,
-   in an interactive session, offer to play it (`ffplay -nodisp -autoexit -loop 2 "<file>"` to hear
-   the seam; without `-loop 2` for a piece, which has none), and never play it unasked: the user may be away from the machine. Report the measured values,
+   **Hand over** each output OGG:
+
+   ```sh
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_copy.py" "<file>"
+   ```
+
+   Give the user the Markdown link it prints. When a tool of the session can send files, send
+   the M4A copy it prints too (some phones cannot read OGG). AAC can add a short gap at the loop
+   point, so say that the seam is judged on the OGG. Otherwise, in an interactive session, offer
+   to play it (`ffplay -nodisp -autoexit -loop 2 "<file>"`; without `-loop 2` for a piece).
+   Never play a sound unasked. You cannot hear it: never say that it sounds good.
+
+   Report the measured values,
    the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
    check; with its warning and why you kept it, if it has one), what to listen for (balance, placement, and the loop point, or the build and the ending
    of a piece), and the chosen instruments (General MIDI name and
