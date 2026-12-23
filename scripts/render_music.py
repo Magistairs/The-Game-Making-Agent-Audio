@@ -4,6 +4,7 @@ A song with LAYERS also gives one loop per layer, <output name>-<layer>.ogg, and
 VARIANTS one loop per variant, <output name>-<variant>.ogg.
 
 With --piece the song is not a loop: it plays once, to the end of what rings after its last note.
+With --presets nothing is rendered: it lists the bank 0 presets of the SoundFont.
 
 A file that defines SET instead of SONG is a track set, for a game that switches tracks on a bar
 line: -o names its JSON manifest, and each track gives the loop <output name>-<track>.ogg.
@@ -22,6 +23,7 @@ import os
 import re
 import runpy
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -62,6 +64,8 @@ REVERB_SIZE = 0.7
 REVERB_LEVEL = 0.9
 # FluidSynth's stereo spread of the reverb: 1 keeps its two sides apart, 0 makes it mono.
 REVERB_WIDTH = 1
+# ebur128 gives this loudness to silence.
+SILENCE_LUFS = -70.0
 
 
 def run(command):
@@ -102,6 +106,34 @@ def find_soundfont(project, soundfont):
     if omitted:
         print(f"SoundFont: {project / soundfont}")
     return soundfont
+
+
+def bank_0_presets(soundfont):
+    """The (number, name) of each preset of bank 0, the only one a song selects a program from."""
+    try:
+        with open(soundfont, "rb") as file:
+            riff, _, form = struct.unpack("<4sI4s", file.read(12))
+            if (riff, form) != (b"RIFF", b"sfbk"):
+                raise ValueError("not a SoundFont")
+            while True:
+                chunk, size = struct.unpack("<4sI", file.read(8))
+                if chunk == b"phdr":
+                    # Name, number and bank of each preset; the last record only ends the list.
+                    records = list(struct.iter_unpack("<20sHH14x", file.read(size)))[:-1]
+                    break
+                if chunk == b"LIST":
+                    if file.read(4) == b"pdta":  # the list that holds phdr: read its chunks
+                        continue
+                    size -= 4
+                file.seek(size + size % 2, os.SEEK_CUR)
+    except (OSError, ValueError, struct.error) as error:
+        raise ValueError(f"{soundfont}: cannot read its presets ({error})") from error
+    presets = []
+    for raw, number, bank in records:
+        if bank == 0:
+            name = raw.split(b"\0")[0].decode("latin-1").strip()
+            presets.append((number, "".join(c if c.isprintable() else "?" for c in name)))
+    return sorted(presets)
 
 
 def reverb_setup(reverb, track):
@@ -272,6 +304,18 @@ def render_loop(midi, soundfont, folder, gains, pans, reverb, targets, quality, 
     ending = cut_final_silence(targets["silence_threshold_dbfs"]) if piece else ""
     encode(mixed, volume, loop, quality, ending)
     return loop, stems, levels, positions, samples, volume
+
+
+def print_levels(lead, loudness):
+    """Print the {instrument: LUFS in the mix}, the loudest first, each with its distance to the lead."""
+    print(f"levels in the mix, against {lead!r}:")
+    for name, level in sorted(loudness.items(), key=lambda item: -item[1]):
+        if level <= SILENCE_LUFS:
+            print(f"  {name!r}: silent")
+        elif name == lead or loudness[lead] <= SILENCE_LUFS:
+            print(f"  {name!r}: {level:.1f} LUFS")
+        else:
+            print(f"  {name!r}: {level:.1f} LUFS, {level - loudness[lead]:+.1f} LU")
 
 
 class AdaptiveMusic(ValueError):
@@ -504,11 +548,14 @@ def render_preview(midi, soundfont, output):
     return 0
 
 
-def render(project, song, soundfont, output, destination=None, piece=False, preview=False):
+def render(
+    project, song, soundfont, output, destination=None, piece=False, preview=False, lead=None
+):
     """Write the loop, its layers, its variants and their manifest entries if all of them pass.
 
     A file that defines SET is a track set: see render_set. A piece is a single file.
     With `preview`, only the melody is written, with no manifest entry: see render_preview.
+    With `lead`, an instrument, the level of each one is printed: information, never a failure.
     With `destination`, they go to that folder instead of the project.
     Return the exit code of the measurement.
     """
@@ -533,6 +580,8 @@ def render(project, song, soundfont, output, destination=None, piece=False, prev
     if "SET" in module and not preview:
         if not output.lower().endswith(".json"):
             raise AdaptiveMusic(f"{song}: a track set: the output is its manifest, a .json file")
+        if lead is not None:
+            raise ValueError(f"{song}: a track set: --lead: give the song file of one track")
         return render_set(project, song, module["SET"], soundfont, output, destination)
 
     midi = score_midi(module, song, song)
@@ -549,6 +598,8 @@ def render(project, song, soundfont, output, destination=None, piece=False, prev
     check_pan(pans, instruments)
     check_reverb(reverb, instruments)
     check_layers(layers, instruments)
+    if lead is not None and lead not in instruments:
+        raise ValueError(f"--lead: unknown instrument {lead!r}, the song has {instruments}")
     layer_files = named_outputs(output, "layer", layers)
     variant_files = named_outputs(output, "variant", variants)
     both = sorted(layer_files.keys() & variant_files.keys())
@@ -563,6 +614,15 @@ def render(project, song, soundfont, output, destination=None, piece=False, prev
             midi, soundfont, folder, gains, pans, reverb, targets, quality, piece
         )
         code = measure.main([str(loop), "--category", "music"] + ([] if piece else ["--loop"]))
+        if lead is not None:
+            loudness = {}
+            for i, name in enumerate(instruments):
+                wav = folder / f"level{i}.wav"
+                gain = levels[i] + volume
+                mix([stems[i]], [gain], [positions[i]], samples, wav, piece, bool(reverb))
+                level = measure.measure(wav, False, targets)[0]["integrated loudness"]
+                loudness[name] = SILENCE_LUFS if level is None else level
+            print_levels(lead, loudness)
         if code:
             return code
         written = {output: loop}
@@ -608,7 +668,7 @@ def main(argv=None):
     parser.add_argument("project", help="folder of the game project")
     relative = "absolute, or relative to the project folder"
     parser.add_argument(
-        "song",
+        "song", nargs="?",
         help=f"Python file that defines SONG, optionally MIX, PAN, REVERB, LAYERS, VARIANTS, or "
         f"SET for a track set; {relative}",
     )
@@ -618,7 +678,7 @@ def main(argv=None):
         "Optional when the manifest has one SoundFont",
     )
     parser.add_argument(
-        "-o", "--output", required=True,
+        "-o", "--output",
         help=f"OGG file to write, or the .json manifest of a track set; {relative}",
     )
     mode = parser.add_mutually_exclusive_group()
@@ -630,14 +690,35 @@ def main(argv=None):
         "--preview", action="store_true",
         help="write a one-instrument melody alone, once through: no loop checks, no manifest entry",
     )
+    mode.add_argument(
+        "--presets", action="store_true",
+        help="only list the bank 0 presets of the SoundFont, one number and name per line: "
+        "no song, no output",
+    )
+    parser.add_argument(
+        "--lead", metavar="INSTRUMENT",
+        help="also print the loudness of each instrument in the mix, and its distance to this one",
+    )
     args = parser.parse_args(argv)
-    if not args.output.lower().endswith((".ogg", ".json")):
+    if args.presets:
+        if args.song or args.output or args.lead is not None:
+            parser.error("--presets takes no song, --output or --lead")
+    elif not (args.song and args.output):
+        parser.error("the song and --output are required")
+    elif not args.output.lower().endswith((".ogg", ".json")):
         parser.error("the output must be an .ogg file, or a .json file for a track set")
+    if args.preview and args.lead is not None:
+        parser.error("--preview has one instrument: no --lead")
 
     project = Path(args.project).resolve()
     try:
+        if args.presets:
+            for number, name in bank_0_presets(project / find_soundfont(project, args.soundfont)):
+                print(number, name)
+            return 0
         return render(
-            project, args.song, args.soundfont, args.output, piece=args.piece, preview=args.preview
+            project, args.song, args.soundfont, args.output,
+            piece=args.piece, preview=args.preview, lead=args.lead,
         )
     except (tools.MissingTool, ValueError) as error:
         print(error, file=sys.stderr)

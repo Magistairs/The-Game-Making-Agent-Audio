@@ -94,6 +94,10 @@ reads it, not the MIDI file.
 MIX = {"drums": -3, "lead": 2}
 ```
 
+`--lead <instrument>` prints the loudness of each instrument as it is in the mix (`MIX`, `PAN`,
+`REVERB` and the overall gain included), and its distance to that one in LU. It is information, not
+a check. It takes a song, not a [track set](#track-sets): give the song file of one track.
+
 Next to `MIX`, the file may define `PAN`: the position of an instrument in the stereo image, from
 -1 (left) to 1 (right), 0 (centre) when absent. It is written in the render, not in the MIDI
 file, and it is not an effect: a position of `p` keeps the near side as it is and turns the far
