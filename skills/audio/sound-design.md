@@ -48,3 +48,9 @@ produced.
   be heard alone or in the game's mix. For a repeated one, give a button that switches to
   the fastest rate the game reaches and back. This plugin's `scripts/listening_page.py` writes
   that file (`--candidate` for each option, `--music` for the mix, `--fastest` for the rate).
+
+**File names in commands.** This covers any file or folder name put in a command, input files
+included: the files of `--candidate`, `--current` and `--music` too (a sound pack's author chose
+their names). If one has a control character, newline included, or one of
+``$ ` " \ ; & | < > ( )``, never put it in a shell command: stop and ask the user to rename the
+file.
