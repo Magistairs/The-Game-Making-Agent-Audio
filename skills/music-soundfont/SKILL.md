@@ -31,23 +31,30 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    choice that changes its key, chords, tempo or length.
 
    **A melody from a recording.** A recording of the user humming (or singing) their own tune is
-   another way to give the melody: one voice, 60 s at most. The recording is the user's voice:
-   it is processed locally by the script, never copied into the project and never sent to an
-   online service. Read it where it is, and convert or move nothing.
+   another way to give the melody: one voice, 60 s at most. By default it is a rough idea: you
+   correct it, continue it and arrange it, and the user must still recognise their tune. The
+   recording is the user's voice: it is processed locally by the script, never copied into the
+   project and never sent to an online service. Read it where it is, and convert or move nothing.
 
-   Ask for the tempo they hummed at, in beats per minute (the script does not find it; if they
-   do not know, propose the song's tempo, and try another if the durations come out halved or
-   doubled). Then, after the caution of step 3 on names (the recording's path too), run
-   (`python` instead of `python3` on Windows):
+   Ask how fast they hummed, in beats per minute (the script does not find it). If they do not
+   know, start from 100, and run again at half or double that tempo if most durations come out
+   very long or very short. This is the tempo of the recording only: ask for the instruments and
+   the tempo of the piece separately, as choices of the track, and never take them from the
+   recording. The durations are in beats, so the theme follows the tempo of the piece.
+
+   Then, after the caution of step 3 on names (the recording's path too), run (`python` instead
+   of `python3` on Windows):
 
    ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/hum_notes.py" "<recording>" --tempo "<beats per minute>"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/hum_notes.py" "<recording>" --tempo "<beats per minute>" --correct
    ```
 
-   It prints the notes as a [pattern](../../docs/score-format.md#patterns) (limits:
-   [hum-notes.md](../../docs/hum-notes.md)). It has only been tried on synthetic tones: never say
-   it read the tune right. On exit code 2 it gives no notes: tell the user its message and offer
-   that they hum again or type the notes. Then **confirm the melody** as below.
+   It prints the raw reading and the corrected one as
+   [patterns](../../docs/score-format.md#patterns), the key it assumed and each note it changed
+   (what it corrects, and its limits: [hum-notes.md](../../docs/hum-notes.md)). The correction has
+   only been tried on synthetic tones: never say it read the tune right. On exit code 2 it gives
+   no notes: tell the user its message and offer that they hum again or type the notes. Then
+   **confirm the melody** as below, with the corrected reading and no note-by-note check.
 
    **A melody from a picture.** A picture of a rough score of the user's own tune is another way
    to give the melody: one melody line on a staff with a clef, or written note names. Chords,
@@ -60,15 +67,14 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    voices): say so plainly and offer that the user types the notes. Never invent a melody and
    attribute it to the user; compose one only if they ask, and call it yours.
 
-   **Confirm the melody** read from the user's input before any song is written:
+   **Confirm the melody** read from the user's input (a recording or a picture) before any song
+   is written. The user needs no musical knowledge to answer: show no list of notes unless they
+   ask for it.
 
-   1. **Show the notes as text,** bar by bar (state the metre you assumed): each note name with
-      its octave (and the sharps or flats of the key signature), and each rest, with its duration
-      in beats.
-   2. **Play the melody alone:** write it, one instrument and nothing else, as a song file in
-      `preview/melody.py` ([score format](../../docs/score-format.md)) at the tempo of the input,
-      and, after the caution of step 3 on names, render it (`python` instead of `python3` on
-      Windows):
+   1. **Play the melody alone,** as corrected: write it, one instrument and nothing else, as a
+      song file in `preview/melody.py` ([score format](../../docs/score-format.md)) at the tempo of
+      the input (100 when it gives none), and, after the caution of step 3 on names, render it
+      (`python` instead of `python3` on Windows):
 
       ```sh
       python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_music.py" --preview "<project folder>" "preview/melody.py" --soundfont "<name of the SoundFont>" -o "preview/melody.ogg"
@@ -77,23 +83,38 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
       The preview gets no entry in `audio-files.json`, so it stays in `preview/`: never put it
       under `assets/audio/` or `audio/`, where `audio_files.py check` wants an entry per file. Link
       it as in step 7 and offer to play it (`ffplay -nodisp -autoexit "<file>"`).
-   3. **Wait for the user to confirm or correct** the notes, and offer a transposition: an
-      octave up or down when the voice sits below or above the part, or a few semitones to reach
-      the key of the song. For a recording, run the script again with `--transpose 12` (or
-      another number of semitones, negative to go down) rather than shifting the detected notes
-      by hand; the rerun prints the detected notes again, so apply each correction already made
-      to it, shifted by the same number of semitones. After a correction show the changed bars,
-      after a transposition all of them; render the preview again and ask again. Note each
-      correction.
-   4. **Only then write the song.** The confirmed notes go into the song file unchanged, as the
-      same `(pitch, beats)` pairs: same pitches, octaves, durations and rests, as the song's
-      theme (only a rest may follow the last note, to fill its bar). Never transpose, shorten or
-      adjust them without asking. If their key or length breaks the crossfade with an existing
-      loop, tell the user and let them choose.
+   2. **Say what was corrected or guessed,** in plain words and by place in the tune, not by note
+      name: "near the end, one note was a little too low: I raised it", "I could not read the
+      third note of your picture: I guessed it". Say so too when nothing was.
+   3. **Ask one question: is it your tune?** Add that they can also hear the reading before
+      correction (render it the same way, from `preview/melody-raw.py` to
+      `preview/melody-raw.ogg`), or ask for their exact notes (below). Then wait for the answer.
+      When it is not their tune, let them say in their own words where it goes wrong, or give the
+      melody again. Change that place, or for a recording run the script again with another
+      `--tempo` or `--key`, then play it and ask again. Note each correction.
+   4. **Only then write the song,** with the tune they recognised as its theme:
+      - **Keep the theme:** same contour (each rise, fall and repeated note) and same rhythm. You
+        may move the whole of it by the same number of semitones, to suit the instrument or the key
+        of the song; say so in the hand-over. A rest may follow its last note, to fill the bar.
+      - **Continue it:** state the theme first, then compose the continuation from its motifs and
+        rhythm, with the chords and the other instruments around it.
+      - **Bring it back** before the loop point, recognisable, so that the loop leads from the
+        user's tune to its start.
 
-   **Unattended run:** unconfirmed notes are never used as the user's melody. Compose the theme
-   as when no melody is given, say it is yours, and name the recording or picture in your report
-   as a human step: read, preview and confirm its notes in an interactive session.
+      If its length or key breaks the crossfade with an existing loop, tell the user and let them
+      choose.
+
+   **Exact notes,** only for a user who asks for them: show the reading before correction as
+   text, bar by bar (state the metre you assumed), each note name with its octave and each rest,
+   with its duration in beats and a `?` on each doubt. Let the user correct it, play it alone as
+   above and wait for their agreement. These notes then enter the song unchanged, as the same
+   `(pitch, beats)` pairs: never transpose, shorten or adjust them without asking. Continue them
+   and bring them back as above, unless the user wants nothing added.
+
+   **Unattended run:** an unconfirmed melody, corrected or not, is never used or presented as the
+   user's. Compose the theme as when no melody is given, say it is yours, and name the recording
+   or picture in your report as a human step: hear and confirm the melody in an interactive
+   session.
 
    **Audio direction:** `audio/audio-direction.json` ([format](../../docs/audio-direction.md)).
 
@@ -225,8 +246,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    of a piece), and the chosen instruments (General MIDI name and
    program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
    user or you), so that the user can ask for others. For a melody from a recording or a picture,
-   say that it came from the user's recording or picture and which notes were corrected (bar, what
-   was read, what they gave), or that none was. Name the style and
+   say which bars come from the user's recording or picture (the theme and its returns), which
+   notes were corrected (bar, what was read, what it became, by you or by them) or that none was,
+   by how much the theme was transposed, if it was, and which bars you composed. Name the style and
    mood of the direction used, or say that the project has no audio direction.
    Read the `quietest passage` line of the measurements: how far the quietest 3 s of the track
    are under its loudness as a whole, and when. In a loop, a passage more than 3 LU under was heard as a
