@@ -99,6 +99,8 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
   without an audio device.
 - FluidSynth writes 16-bit files by default, and its quiet stems lose resolution once the mix is
   raised to the loudness target: render with `-O float`.
+- FluidSynth keeps the SoundFont's own reverb send when controller 91 is 0: for a truly dry stem,
+  pass `-o synth.reverb.active=0`.
 - A loop cut at the end of the song loses what still rings there and clicks: render past the
   end (a later `end_of_track`) and mix that tail back onto the start.
 - ffmpeg `ebur128` gives no loudness under 400 ms (integrated reports -70 LUFS): skip the loudness
