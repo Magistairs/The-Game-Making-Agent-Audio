@@ -49,16 +49,19 @@ def test_sound_effect_guides_refuse_unsafe_input_file_names():
             assert words in rule, (guide, words)
 
 
-def test_the_hand_over_is_one_command_and_keeps_its_rules():
-    for skill in ("music-soundfont", "sfx-plinkfx", "sfx-layers"):
+def test_the_hand_over_sends_the_ogg_itself_and_keeps_its_rules():
+    for skill in SKILLS:
         text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
-        command = 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_copy.py" "<file>"'
-        assert command in map(str.strip, commands(text)), skill
-        assert "-c:a aac" not in text, skill
         words = " ".join(text.split())
+        assert not re.search(r"m4a|aac|listening_copy|cannot read OGG", words, flags=re.I), skill
+        if skill == "music-adaptive":  # its hand-over is that of music-soundfont
+            continue
+        assert "put the file itself in the conversation with the session's tool that sends files" in words, skill
+        assert "give it alone only when the session has no such tool" in words, skill
         assert "Never play a sound unasked" in words, skill
         assert "never say that it sounds good" in words, skill
-        assert ("seam is judged on the OGG" in words) == (skill == "music-soundfont"), skill
+        assert ("offer to play it" in words) == (skill != "sfx-layers"), skill
+        assert ("or the OGG when there is only an OGG" in words) == (skill != "music-soundfont"), skill
 
 
 def test_a_hummed_melody_is_read_with_the_correction():
