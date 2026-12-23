@@ -15,8 +15,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-import licences
+import audio_files
 import measure
+import render_music
 import sfx_layers
 import sfx_plinkfx
 import tools
@@ -81,12 +82,13 @@ def render_song(root, entry, source, folder):
         raise Skipped(f"source is not a song file of the project: {source}")
     if not entry["path"].lower().endswith(".ogg"):
         raise Skipped("render_music.py only writes .ogg files")
-    import render_music  # needs mido, which a project with sound effects only does without
-
     try:
-        if render_music.render(root, source, soundfonts[0], entry["path"], destination=folder):
+        code = render_music.render(
+            root, source, soundfonts[0], entry["path"], destination=folder, piece=not entry.get("loop")
+        )
+        if code:
             return None
-    except render_music.TrackSet:
+    except render_music.AdaptiveMusic:
         raise Skipped("adaptive music sets are not rebuilt") from None
     return folder / entry["path"]
 
@@ -111,13 +113,13 @@ def render(root, entry, folder):
                 file = render_sound(root, entry, source, category, folder)
             else:
                 file = render_song(root, entry, source, folder)
-    except (tools.MissingTool, ImportError, ValueError, OSError, KeyError, TypeError) as error:
+    except (tools.MissingTool, ValueError, OSError, KeyError, TypeError) as error:
         raise Failed(str(error)) from error
     if file is None:
         lines = output.getvalue().splitlines()
         failures = [line for line in lines if line.startswith("FAIL")] or lines
         raise Failed(f"the render has a defect: {'; '.join(failures)}")
-    rendered = licences.load(folder)
+    rendered = audio_files.load(folder)
     if len(rendered) > 1:
         raise Skipped("adaptive music sets are not rebuilt")
     return file, rendered[0]
@@ -151,14 +153,12 @@ def rebuild(root, entry, check):
         if not check:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, target)
-            # As its script records it: a swapped SoundFont changes the licence too.
-            licences.add(
+            # As its script records it.
+            audio_files.add(
                 root,
                 entry["path"],
                 entry["kind"],
                 entry["source"],
-                rendered["licence"],
-                rendered["attribution"],
                 entry.get("soundfonts", ()),
                 entry["category"],
                 rendered.get("loop", False),
@@ -180,10 +180,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     root = Path(args.project).resolve()
-    if not (root / licences.MANIFEST).is_file():
-        print(f"{args.project}: no {licences.MANIFEST}", file=sys.stderr)
+    if not audio_files.manifest_file(root).is_file():
+        print(f"{args.project}: no {audio_files.MANIFEST}", file=sys.stderr)
         return 2
-    entries, broken = licences.readable_entries(root)
+    entries, broken = audio_files.readable_entries(root)
     if broken:
         print("\n".join(broken), file=sys.stderr)
         return 2

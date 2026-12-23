@@ -1,6 +1,6 @@
 ---
 name: sfx-plinkfx
-description: Use when making a synthesised sound effect such as a UI click, hit, coin or jump. Render a plinkfx sound or recipe to WAV and OGG, measure it and record its CC0 licence. No API key.
+description: Use when making a synthesised sound effect such as a UI click, hit, coin or jump. Render a plinkfx sound or recipe to WAV and OGG, measure it and record it in the project. No API key.
 ---
 
 # Sound effects through plinkfx
@@ -8,7 +8,9 @@ description: Use when making a synthesised sound effect such as a UI click, hit,
 Facts to choose this process: [sheet.md](sheet.md). It needs ffmpeg and the pinned plinkfx;
 if the script reports one missing, give the user the install line it prints and stop.
 
-**File names in commands.** If a file or folder name in a recipe or output path has a control
+**File names in commands.** This covers any file or folder name put in a command, input files
+included: recipes, output paths, the files of `--candidate`, `--current` and `--music`, and those
+given to `ffmpeg` or `measure.py` (a sound pack's author chose their names). If one has a control
 character, newline included, or one of ``$ ` " \ ; & | < > ( )``, never put it in a shell
 command: stop and ask the user to rename the file. The script's own name check comes too late:
 the shell expands the command first.
@@ -39,7 +41,7 @@ the shell expands the command first.
    `repeated` levels it too: it measures a short one-shot with silence added after it (the file
    itself is not padded), because shots, hits and steps are mostly that short and would otherwise
    stay far louder than wanted. It writes `assets/audio/<name>.wav` and `.ogg` and
-   their entries in `audio-licences.json`. A loop sound also gets its seam checked.
+   their entries in `audio-files.json`. A loop sound also gets its seam checked.
    When the game is a web game that loads OGG, pass `--format ogg` so that only the OGG is written.
 
    For a sound the game plays many times in a row (footsteps, hits, shots, UI ticks), add
@@ -62,13 +64,16 @@ the shell expands the command first.
    to the project. Tell the user which check failed, and offer another sound (or, for a recipe
    of the project, a change to it). Never change the targets or process the audio further to
    make it pass. Exit code 2 means the sound could not be made: report the message. The script
-   refuses this way to overwrite a sound that `audio-licences.json` records from another
+   refuses this way to overwrite a sound that `audio-files.json` records from another
    source: add `--replace` only if the user wants to replace that sound.
 
-4. Ask the user to listen to the OGG file, as a Markdown link to its absolute path
-   (`[name.ogg](file:///abs/path/name.ogg)`): a bare URL is often not clickable in a terminal,
-   and some desktops do not open WAV files. In an interactive session, offer to play it
-   (`ffplay -nodisp -autoexit "<file>"`). You cannot hear them: never say a sound is good.
+4. **Hand over** each output OGG (some desktops do not open WAV files): put the file itself in
+   the conversation with the session's tool that sends files, and give a Markdown link to its
+   absolute path (`[name.ogg](file:///abs/path/name.ogg)`). A link alone is not enough (the user
+   may be on a phone): give it alone only when the session has no such tool. Ask them to listen.
+   With no such tool, in an interactive session, offer to play it
+   (`ffplay -nodisp -autoexit "<file>"`).
+   Never play a sound unasked. You cannot hear it: never say that it sounds good.
 
    **To compare several sounds**, or a new sound with the current one of the game, build the
    listening page with this script, never a page of your own. It plays each sound alone; hearing
@@ -85,9 +90,9 @@ the shell expands the command first.
    - `--music "<file>"` adds one game music track that the user starts and stops on the page
      (looping, off when the page opens, with a volume control). Add it only when the user asks
      to hear the sounds over the game's mix; otherwise each sound is heard alone.
-   - Prefer the WAV files: some phones cannot read OGG. Write the page to a temporary folder,
-     never into the game's assets. It is one file with the sounds inside, so the user can open it
-     on a computer or send it to a phone.
+   - Give it the WAV files, or the OGG when there is only an OGG (`--current` and `--music`
+     too). Write the page to a temporary folder, never into the game's assets. It is one file with the sounds inside: send it in the
+     conversation when a tool of the session can, otherwise give its absolute link.
 
    With a current sound, measure it and each candidate with the category of step 2, and report for
    each candidate the difference in `max momentary loudness`, in LU (candidate minus current).
@@ -107,13 +112,15 @@ the shell expands the command first.
    per second (then `--fastest 0.33`) and a volume that falls as the cadence rises. The page
    plays at a constant volume.
 
-5. When no catalogue sound fits, make a recipe of the project. For a shot or a dry hit that
-   repeats, start from `${CLAUDE_PLUGIN_ROOT}/examples/sfx/shotgun-low.json`, a recipe kept
-   after listening. Otherwise start from the closest catalogue sound, `<sound>`: print it
-   (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and Windows):
+5. When no catalogue sound fits, make a recipe of the project. Start from the closest catalogue
+   sound, `<sound>`. For a shot or a dry hit that repeats,
+   `${CLAUDE_PLUGIN_ROOT}/examples/sfx/shotgun-low.json` (low and short, kept in one game) is
+   another possible start: take the one closer to the request, or offer a candidate from each.
+   Print the catalogue sound (`plinkfx show <sound>`, the plugin's pinned copy, on Linux and
+   Windows):
 
    ```sh
-   node "${CLAUDE_PLUGIN_ROOT}/node_modules/plinkfx/dist/cli.js" show <sound>
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_plinkfx.py" --show <sound>
    ```
 
    Save the JSON as `audio/sfx/<recipe>.json` in the game project, change it, and render it

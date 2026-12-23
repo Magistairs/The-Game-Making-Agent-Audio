@@ -94,8 +94,8 @@ What it changes in the method:
 - **A change that moves the numbers the right way can still be refused.** Two candidates had
   the high band of the kept one and were refused: the low and middle bands and the `ring`
   differed. Compare the whole shape, never one line of it.
-- **For a shot or a dry hit that repeats, start from `shotgun-low.json`** instead of the
-  catalogue `shotgun` or `gunshot`: copy it into `audio/sfx/` of the project and change it
+- **For a shot or a dry hit that repeats, `shotgun-low.json` is one possible start**, next to
+  the closest catalogue sound: copy it into `audio/sfx/` of the project and change it
   from there. It is a band of noise from 250 to 1700 Hz that closes to 500 Hz, a `sine` that
   falls from 190 to 70 Hz, and a quiet band of `pink` noise around 800 Hz, with a short `verb`.
 
@@ -116,8 +116,7 @@ not sounds that were kept (see the listening above).
 | too dry, flat, stuck to the ear | Add `verb` with a small wet mix (0.1 to 0.25), or a quiet tail layer. | longer `ring` |
 | tiring when it repeats | Shorter and darker first (the rows "too long" and "too high"), then `--variants` with `varyF` 1 to 2 and `varyG` 1 to 1.5, and `--category repeated`. | shorter `ring`, smaller high band |
 | too loud, too quiet | The category of the render, and the volume the game plays it at. The recipe `gain` only for a `ui` or `impact` one-shot under 0.4 s, which the category does not level. | nothing: the shape does not hold the level |
-| a toy, fake, not the right sound | The source is wrong, not a value: say that synthesis may not give this sound, and offer another source (a recording with a clear licence) instead of another round of values. | |
+| a toy, fake, not the right sound | The source is wrong, not a value: say that synthesis may not give this sound, and offer the `sfx-layers` process (recordings that the user brings) instead of another round of values. | |
 
 After two rounds on the same remark without a candidate the user keeps, say so plainly and
-offer another source: values that keep moving without an accepted sound cost the user
-listening time.
+offer `sfx-layers` too: more rounds cost the user listening time.

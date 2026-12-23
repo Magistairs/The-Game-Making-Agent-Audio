@@ -9,7 +9,6 @@ count as a value. Skills that produce no audio (`audio` and `setup`) are not pro
 |---|---|
 | Run mode | `unattended`, or `human step` and which step |
 | Cost and API keys | what running it costs and which API keys it needs |
-| Output licence | the licence of the audio it produces, and where that licence comes from |
 | Styles covered | the styles or kinds of sound it can produce |
 | Output check | how the output is checked |
 
@@ -21,8 +20,6 @@ count as a value. Skills that produce no audio (`audio` and `setup`) are not pro
 ## Run mode
 
 ## Cost and API keys
-
-## Output licence
 
 ## Styles covered
 

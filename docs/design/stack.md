@@ -70,10 +70,10 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
 - Every external tool is called through one helper that checks it is on the PATH and gives
   the install line on failure. Never download anything while rendering.
 - Generated audio (WAV, OGG) in tests goes to a temporary folder, never into the repository.
-- SoundFonts are never committed: they are installed by the human and listed in the
-  licence manifest, with their licence or an empty one when nobody stated it.
-- Every process script records each file it produces with `licences.add`, and the SoundFonts it
-  used ([licence-manifest.md](../licence-manifest.md)).
+- SoundFonts are never committed: they are installed by the human and listed in
+  `audio-files.json`.
+- Every process script records each file it produces with `audio_files.add`, and the SoundFonts it
+  used ([audio-files.md](../audio-files.md)).
 - A process fact or pitfall goes in its `skills/<process>/SKILL.md`, a script's flags and limits
   in its skill or `docs/<name>.md`. Feature PRs leave this file, `product.md` and `tests.md` (in
   `docs/design/`) to the designer's sync PR, which records merged work: parallel PRs conflict on them.
@@ -99,7 +99,10 @@ Renders are deterministic: fixed seeds, fixed SoundFont, fixed sample rate.
   without an audio device.
 - FluidSynth writes 16-bit files by default, and its quiet stems lose resolution once the mix is
   raised to the loudness target: render with `-O float`.
+- FluidSynth keeps the SoundFont's own reverb send when controller 91 is 0: for a truly dry stem,
+  pass `-o synth.reverb.active=0`.
 - A loop cut at the end of the song loses what still rings there and clicks: render past the
   end (a later `end_of_track`) and mix that tail back onto the start.
-- ffmpeg `ebur128` gives no loudness under 400 ms (integrated reports -70 LUFS): do not pad
-  short sounds, skip the loudness check under 400 ms (true peak and silence still apply).
+- ffmpeg `ebur128` gives no loudness under 400 ms (integrated reports -70 LUFS): skip the loudness
+  check there (true peak and silence still apply). Only a `pad_short` category (`repeated`) is
+  measured with silence added after the sound; never pad the file itself.

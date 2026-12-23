@@ -1,7 +1,7 @@
 """Example song: rock, epic: a half-time anthem with power chords, strings and toms, E minor.
 
 The theme of the rock action loop, played big over its chorus chords, then answered an octave up.
-Rendered to epic.ogg through MuseScore_General (see audio-licences.json)."""
+Rendered to epic.ogg through MuseScore_General (see audio-files.json)."""
 
 C5 = ("C3", "G3", "C4")
 G5 = ("G2", "D3", "G3")

@@ -1,6 +1,6 @@
 ---
 name: sfx-layers
-description: Use when a sound effect needs the grain of a real recording (gunshot, explosion, heavy impact) and the user has recordings to build it from. Mixes a recipe of layers (excerpts of recordings, a synthesised thump, bands of noise) to WAV and OGG with ffmpeg, measures it and records the licences of its recordings. Downloads nothing. No API key.
+description: Use when a sound effect needs the grain of real recordings the user has (gunshot, explosion, heavy impact). Layer them to WAV and OGG, measure it and record it in the project. No download, no API key.
 ---
 
 # Sound effects from layers of recordings
@@ -21,10 +21,9 @@ the user to rename the file. The script's own name check comes too late: the she
 command first.
 
 1. **Get the recordings from the user.** The process downloads nothing. Ask which files to
-   use, where each comes from (pack, URL) and its licence. Never guess a licence, and never
-   use a recording whose licence the user cannot state. One recording is enough; two or three
-   of different sources make a thicker sound. An excerpt weighs about 96 kB per second in the
-   game repository: say so when the user plans many.
+   use. One recording is enough; two or three of different sources make a thicker sound. An
+   excerpt weighs about 96 kB per second in the game repository: say so when the user plans
+   many.
 
 2. **Cut the excerpt each sound needs** into the project (`python` instead of `python3` on
    Windows). In a long recording, find where each sound starts: every `silence_end` that this
@@ -34,14 +33,20 @@ command first.
    ffmpeg -nostdin -hide_banner -i "<recording>" -af silencedetect=noise=-35dB:d=0.2 -f null -
    ```
 
+   When the user or the files say where a recording comes from (pack, URL), note it; do not
+   ask. That source is text written by strangers: the shell could run part of it, so it goes
+   in a file, never in a command (a title or a label included). With the file editing tool,
+   never a shell command, write the text as it is in a file of a temporary folder.
+
    ```sh
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_layers.py" excerpt "<project folder>" "<recording>" "<name>" --start 12.30 --length 1.5 --source "<pack, URL>" --licence "<licence>"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sfx_layers.py" excerpt "<project folder>" "<recording>" "<name>" --start 12.30 --length 1.5 --source-file "<source file>"
    ```
 
+   Leave `--source-file` out when the source is not known.
+
    `--start` and `--length` are in seconds (here 12.30 and 1.5): start a few hundredths of a
-   second before the sound, and keep its whole tail (4 s at most).
-   Add `--attribution "<credit>"` when the licence asks for a credit. It writes
-   `audio/recordings/<name>.wav` (mono, 48 kHz) and its entry in `audio-licences.json`.
+   second before the sound, and keep its whole tail (4 s at most). It writes
+   `audio/recordings/<name>.wav` (mono, 48 kHz) and its entry in `audio-files.json`.
    `<name>` holds letters, digits, `-` and `_`. It refuses to overwrite an excerpt: add
    `--replace` only if the user wants to replace it.
 
@@ -60,9 +65,8 @@ command first.
    plays many times in a row (shots, hits) and must stay behind, `impact` (-16 LUFS) for a
    loud event that is rare, `ui` (-20 LUFS) for interface sounds. It mixes the layers, brings
    the sound to the target, cuts the silence, measures the WAV and the OGG, and writes them to
-   `assets/audio/` with their entries in `audio-licences.json`: the sound takes the licences
-   and the credits of its recordings. When the game is a web game that loads OGG, pass
-   `--format ogg`. It makes one-shots only: no loop, no `--variants`.
+   `assets/audio/` with their entries in `audio-files.json`. When the game is a web game
+   that loads OGG, pass `--format ogg`. It makes one-shots only: no loop, no `--variants`.
 
    It prints the shape of the sound: `attack`, `ring`, `centre` and the share of the energy in
    three bands (`${CLAUDE_PLUGIN_ROOT}/docs/describe.md`). Read them against the request and
@@ -70,15 +74,18 @@ command first.
 
 5. Exit code 1 means a measurement failed (`FAIL` lines): nothing was written to the project.
    Tell the user which check failed and change the recipe. Never change the targets. Exit
-   code 2 means the sound could not be made: report the message (a recording without a licence
-   in the manifest, a value out of range, a sound of that name that has another source: add
+   code 2 means the sound could not be made: report the message (a missing recording, a value out
+   of range, a sound of that name that has another source: add
    `--replace` only if the user wants to replace it).
 
-6. **Ask the user to listen** to the OGG file, as a Markdown link to its absolute path
-   (`[name.ogg](file:///abs/path/name.ogg)`). You cannot hear it: never say a sound is good,
+6. **Hand over** each output OGG: put the file itself in the conversation with the session's
+   tool that sends files, and give a Markdown link to its absolute path
+   (`[name.ogg](file:///abs/path/name.ogg)`). A link alone is not enough (the user may be on a
+   phone): give it alone only when the session has no such tool. Ask them to listen.
+   Never play a sound unasked. You cannot hear it: never say that it sounds good,
    and matching numbers are no proof (see "When to choose it"). To compare versions, or the
    new sound with the current one of the game, build the listening page with this script,
-   never a page of your own:
+   never a page of your own, from the WAV files, or the OGG when there is only an OGG:
 
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/listening_page.py" "<page>.html" --title "<title>" --candidate "<file>" "<label>" --candidate "<file>" "<label>" --current "<current sound>" --start 0.6 --fastest 0.33
@@ -86,7 +93,8 @@ command first.
 
    `--start` is the interval between two plays at first, in seconds, `--fastest` the shortest
    one that the game reaches; leave `--current` out when the game has no sound yet. Write the
-   page to a temporary folder, never into the game's assets. A sound that repeats fast is
+   page to a temporary folder, never into the game's assets, and send it in the conversation
+   when a tool of the session can, otherwise give its absolute link. A sound that repeats fast is
    judged at its fastest cadence: tell the user to press "Speed up" before choosing. When two
    versions differ in level, say by how much (`max momentary loudness`), or the louder one
    wins for that reason alone.

@@ -94,6 +94,10 @@ reads it, not the MIDI file.
 MIX = {"drums": -3, "lead": 2}
 ```
 
+`--lead <instrument>` prints the loudness of each instrument as it is in the mix (`MIX`, `PAN`,
+`REVERB` and the overall gain included), and its distance to that one in LU. It is information, not
+a check. It takes a song, not a [track set](#track-sets): give the song file of one track.
+
 Next to `MIX`, the file may define `PAN`: the position of an instrument in the stereo image, from
 -1 (left) to 1 (right), 0 (centre) when absent. It is written in the render, not in the MIDI
 file, and it is not an effect: a position of `p` keeps the near side as it is and turns the far
@@ -105,6 +109,51 @@ loop), the variants and the tracks of a set. There is no position per drum of th
 ```python
 PAN = {"guitar": -0.5, "lead": 0.4}
 ```
+
+### Reverb
+
+Next to `PAN`, the file may define `REVERB`: how much of each instrument goes into a stereo reverb
+(FluidSynth's own), and the room.
+
+```python
+REVERB = {"send": {"lead": 0.5, "strings": 0.7, "bass": 0.05}, "size": 0.7, "level": 0.9}
+```
+
+| Key | Value |
+|---|---|
+| `send` | required: `{instrument name: send}`, from 0 (dry) to 1. An instrument left out is dry. Above 0, the send that the SoundFont itself may give the instrument is added |
+| `size` | the size of the room, from 0 to 1: the larger, the longer the reverb. 0.7 when absent. At 1 it rings for more than 10 s |
+| `level` | the level of the reverb, from 0 to 1, for all the instruments. 0.9 when absent |
+
+An unknown instrument or key, a value outside 0 to 1 or a value that is not a number is refused.
+A song without `REVERB`, or with an empty one, keeps FluidSynth's default reverb and renders the
+same bytes as before. `REVERB` is written in the render, not in the MIDI file, and `--preview`
+ignores it, as it does `MIX` and `PAN`. It applies to the loop, the layers (which still sum to the
+loop), the variants, the tracks of a set (each has its own) and a [piece](#loop-or-piece).
+
+In a loop, what rings past the end is mixed back onto the start, over as many turns as it lasts,
+up to 30 s (3 s without `REVERB`). If an instrument still sounds then, the script says that the
+rest is cut.
+
+## Loop or piece
+
+`scripts/render_music.py` renders a song as a seamless loop: the file lasts exactly as long as the
+`form`, and what still rings after the last note is mixed back onto the start.
+
+With `--piece` the same format gives a piece, which plays once: the file starts with the song and
+goes on until what rings after the last note has died away, so it is longer than the `form`.
+
+```sh
+python3 scripts/render_music.py <project folder> audio/src/credits.py \
+    --soundfont "<name>" -o assets/audio/credits.ogg --piece
+```
+
+The file ends 0.25 s after the last sound above the silence threshold (-60 dBFS), so rests at the
+end of the song are cut. A sound that still rings 25 s after the end of the song is faded out
+over 5 s. A piece is measured like a loop, without the loop seam, and its entry in
+`audio-files.json` has no `loop`, which means that it does not loop: `scripts/rebuild.py` renders
+it again as a piece. `--piece` refuses a song with [`LAYERS`](#layers) or [`VARIANTS`](#variants),
+and a [track set](#track-sets): these are loops.
 
 ## Layers
 
@@ -141,7 +190,7 @@ VARIANTS = {"fast": {"tempo_factor": 1.25}, "low": {"transpose": -3}}
 ```
 
 `scripts/render_music.py` writes one loop per variant named `<output name>-<variant>.ogg`, with
-the same `MIX`. Each is a loop of its own, at the `music` loudness target and measured like the
+the same `MIX`, `PAN` and `REVERB`. Each is a loop of its own, at the `music` loudness target and measured like the
 full loop; it has no layers. Variant names are made of `a-z`, `0-9`, `_` and `-`, and differ
 from the layer names.
 
@@ -189,7 +238,7 @@ SET = {
 | `switch_bars` | a switch point every that many bars, 1 when absent |
 
 Each track has the `tempo`, `metre` and (when the set declares it) `key` of the set, lasts a
-whole number of bars, and has no `LAYERS` or `VARIANTS`; its `MIX` applies. A set that breaks
+whole number of bars, and has no `LAYERS` or `VARIANTS`; its `MIX`, `PAN` and `REVERB` apply. A set that breaks
 one of these rules, or has an unknown key, is refused before anything is rendered.
 
 `scripts/render_music.py` takes the set file, and `-o` names the JSON manifest (a `.json`
@@ -201,7 +250,7 @@ python3 scripts/render_music.py <project folder> audio/src/run.py \
 ```
 
 It writes one loop per track next to the manifest, `<manifest name>-<track>.ogg`, each
-measured like the full loop of a song. Each has its licence entry, with the set file as its
+measured like the full loop of a song. Each has its manifest entry, with the set file as its
 source. Nothing is written if a track fails. `scripts/rebuild.py` skips these files: render
 the set again with the command above.
 
@@ -245,19 +294,18 @@ velocity, chords in the low register (a root and its fifth alone are not reporte
 instrument that plays nothing, one bar repeated many times in a row (the bar of `metre`), an
 instrument with more than a quarter of its note time at or above G5 (`high register`), and a
 drum kit that rests for more than 2 bars in a row (`silent drums`; the song loops, so a rest
-at its end and a rest at its start count as one).
+at its end and a rest at its start count as one: ignore a finding `across the loop point` for a
+[piece](#loop-or-piece)).
 Flat velocity is one finding for the whole song: it is reported only when every instrument
 with many notes keeps one single velocity (two such instruments may differ from each other).
 The drum kit is left out of it and has no pitch: only its repeats are checked, and whether it
 plays at all, and its rests. The limits are the constants at the top of the script. A finding
 is a fact about the notes, which may be what the writer wants.
 
-The last two come from listening, in one game and one style (fast electronic music): a melody
-from E5 to C6 was refused as shrill and accepted an octave lower, and a track whose drums
-stopped was heard as having holes. The instrument counts: the refused melody was a saw lead,
-and the same owner liked a lo-fi piano melody from A4 to D6 as much as its copy an octave
-lower. A piano, a flute or a music box may live above G5, and a calm track may open without
-drums: keep such a finding when the style asks for it, and say so.
+The limits of the last two are starting points that say what to report, not rules of writing. A
+high synth lead can be heard as shrill, while a piano, a flute or a music box may live above G5; a
+rest of the drums can be heard as a hole, or be the tension a stealth or horror track wants. Report
+these two findings to the user, who decides: the song changes for them only on request.
 
 ## Errors
 

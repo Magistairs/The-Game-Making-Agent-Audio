@@ -1,6 +1,6 @@
 ---
 name: music-adaptive
-description: Use when composing adaptive or interactive music with layers to stack or fade, faster, slower or transposed loop variants, or tracks that switch on a bar line. Measure each OGG and record its licence.
+description: Use when composing adaptive or interactive music with layers to stack or fade, faster, slower or transposed loop variants, or tracks that switch on a bar line. Measure each OGG and record it in the project.
 ---
 
 # Adaptive music: layers, variants and track sets
@@ -30,7 +30,7 @@ command: stop and ask the user to rename the file.
 
 1. **Write the song** as in steps 1 to 3 of
    `${CLAUDE_PLUGIN_ROOT}/skills/music-soundfont/SKILL.md` (brief and choices, song file and
-   its lint, SoundFont). Its `MIX` balance and `PAN` positions apply too.
+   its lint, SoundFont). Its step 5 applies too: `MIX`, `PAN`, `REVERB`, and a track close to mono.
 2. **Declare what the game needs** next to `SONG`, only what was asked for (format: *Layers*
    and *Variants* in `${CLAUDE_PLUGIN_ROOT}/docs/score-format.md`):
 
@@ -60,7 +60,7 @@ command: stop and ask the user to rename the file.
 4. **Fix a failed check** (exit 1: nothing at all is written or recorded) as in step 6 of
    `tgma-audio:music-soundfont`. A silent layer needs notes or a different grouping.
 5. **Hand over** the full loop, each layer and each variant as in step 7 of
-   `tgma-audio:music-soundfont`. Give absolute Markdown links and offer to play the files.
+   `tgma-audio:music-soundfont` (files sent and links, the preview below included).
    Never give a verdict on the sound. The render prints no measured values for a layer that
    passes. Ask the user to listen to the layers alone and together, and to each variant.
 
@@ -114,7 +114,7 @@ takes about 0.4 MB per second in Web Audio: on a phone, load only what plays and
    ```
 
    It writes `run.json` and one `run-<track>.ogg` per track, each checked with
-   `scripts/measure.py --category music --loop` and recorded in the licence manifest. A failed
+   `scripts/measure.py --category music --loop` and recorded in `audio-files.json`. A failed
    check (exit 1) writes nothing: fix it as in step 4 above.
 4. **Hand over** as in step 5 above: each loop, the manifest and the preview of the switches.
    Say what differs between the tracks (melody, instruments, rhythm).

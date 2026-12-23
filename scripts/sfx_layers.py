@@ -1,8 +1,8 @@
 """Build a sound effect from layers: excerpts of recordings, a synthesised low end, bands of noise.
 
 excerpt: cut the part of a recording that a sound needs into <project>/audio/recordings/ and
-record its source and licence. render: mix the layers of a recipe <name>.layers.json, correct the
-level and the silence, measure the sound and record the licence of its recordings.
+record it, with its source when one is given. render: mix the layers of a recipe
+<name>.layers.json, correct the level and the silence, measure the sound and record it.
 
 Exit code: 0 done, 1 the sound has a defect, 2 it could not be made.
 A sound that fails is not written to the project. Nothing is downloaded: the user brings the recordings.
@@ -11,17 +11,16 @@ A sound that fails is not written to the project. Nothing is downloaded: the use
 import argparse
 import json
 import math
-import re
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-import licences
+import audio_files
 import measure
 import sfx_plinkfx
 import tools
-from sfx_plinkfx import BITEXACT, FORMATS, MISMATCH_DIR, OGG_QUALITY, OUTPUT_DIR
+from sfx_plinkfx import BITEXACT, FORMATS, NAME
 
 RECORDINGS_DIR = "audio/recordings"
 RECIPE_SUFFIX = ".layers.json"  # tells a recipe of layers from a plinkfx recipe
@@ -30,7 +29,6 @@ MAX_EXCERPT_S = 4.0
 MAX_DURATION_S = 10.0
 ENVELOPE_BLOCK = 64  # samples between two steps of an envelope: 1.3 ms
 SLIDE_S = 0.05  # time constant of the pitch slide of a thump
-NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")  # it becomes an argument of ffmpeg
 FFMPEG = ("ffmpeg", "-nostdin", "-v", "error")
 
 
@@ -104,13 +102,13 @@ LAYERS = {"recording": recording_layer, "thump": thump_layer, "noise": noise_lay
 
 
 def mix_command(root, recipe, output):
-    """The ffmpeg arguments that mix the recipe into `output`, and the recordings it uses."""
+    """The ffmpeg arguments that mix the recipe into `output`."""
     duration = number(recipe, "duration", low=0.02, high=MAX_DURATION_S)
     fade = number(recipe, "fade", duration * 0.55, 0.001, duration)
     layers = recipe.get("layers")
     if not (isinstance(layers, list) and layers and all(isinstance(layer, dict) for layer in layers)):
         raise ValueError("layers is not a list of layers")
-    inputs, chains, recordings = [], [], []
+    inputs, chains = [], []
     for index, layer in enumerate(layers):
         try:
             kind = layer.get("type")
@@ -121,11 +119,9 @@ def mix_command(root, recipe, output):
             filters.append(f"adelay={round(1000 * number(layer, 'delay', 0.0, high=duration))}")
         except ValueError as error:
             raise ValueError(f"layer {index + 1}: {error}") from None
-        if kind == "recording":
-            recordings.append(layer["file"])
         inputs += source
         chains.append(f"[{index}:a]{','.join(filters)}[l{index}]")
-    if not recordings:
+    if not any(layer["type"] == "recording" for layer in layers):
         raise ValueError("no recording layer: a sound without a recording is made with sfx_plinkfx.py")
     post = [f"amix=inputs={len(layers)}:normalize=0:duration=longest"]
     post.append(f"highpass=f={number(recipe, 'highpass', 60, 10, 2000)}")
@@ -135,23 +131,7 @@ def mix_command(root, recipe, output):
     post += [f"atrim=0:{duration}", f"afade=t=out:st={duration - fade:.6f}:d={fade:.6f}:curve=qsin"]
     graph = ";".join(chains) + ";" + "".join(f"[l{i}]" for i in range(len(layers))) + ",".join(post) + "[out]"
     command = [*FFMPEG, *inputs, "-filter_complex", graph, "-map", "[out]"]
-    return command + ["-ar", str(RATE), "-c:a", "pcm_f32le", *BITEXACT, output], recordings
-
-
-def licence_of(project, recordings):
-    """The licence and the credit of a sound made from these recordings of the project."""
-    entries = {entry["path"]: entry for entry in licences.load(project)}
-    found = []
-    for recording in recordings:
-        entry = entries.get(licences.manifest_path(project, Path(project) / recording))
-        if not (entry and licences.has_licence(entry)):
-            raise ValueError(
-                f"{recording}: no licence in {licences.MANIFEST}: add the recording with the excerpt command"
-            )
-        found.append(entry)
-    names = sorted({entry["licence"] for entry in found})
-    credits = sorted({entry["attribution"] for entry in found if entry.get("attribution")})
-    return " AND ".join(names), "; ".join(credits)
+    return command + ["-ar", str(RATE), "-c:a", "pcm_f32le", *BITEXACT, output]
 
 
 def recipe_name(recipe):
@@ -177,46 +157,28 @@ def render(project, recipe, category, replace=False, suffixes=FORMATS["both"], d
     if not replace:
         sfx_plinkfx.check_overwrite(project, name, source, suffixes)
     with tempfile.TemporaryDirectory() as folder:
-        wav, ogg = (Path(folder) / (name + suffix) for suffix in (".wav", ".ogg"))
-        command, recordings = mix_command(root, content, wav.name)
-        licence, attribution = licence_of(project, recordings)
+        wav = Path(folder) / (name + ".wav")
+        command = mix_command(root, content, wav.name)
         sfx_plinkfx.run(*command, folder=folder)
-        evidence = Path(project) / MISMATCH_DIR
-        sfx_plinkfx.set_gain(wav, category, False, folder, evidence)
-        sfx_plinkfx.trim_silence(wav, category, folder, evidence)
-        if ogg.suffix in suffixes:
-            sfx_plinkfx.run(
-                *FFMPEG, "-i", wav.name, "-c:a", "libvorbis", "-q:a", OGG_QUALITY, *BITEXACT, ogg.name,
-                folder=folder,
-            )
-        files = [file for file in (wav, ogg) if file.suffix in suffixes]
-        shape = ["--describe"]  # once: information for whoever chooses, never a defect
-        for file in files:
-            print(f"{file.name}:", flush=True)
-            code = measure.main([str(file), "--category", category, *shape])
-            if code:
-                return code
-            shape = []
-        licences.load(destination)  # a broken manifest must fail before a file is in the project
-        output = Path(destination) / OUTPUT_DIR
-        output.mkdir(parents=True, exist_ok=True)
-        for file in files:
-            target = output / file.name
-            shutil.move(file, target)
-            licences.add(destination, target.absolute(), "sfx", source, licence, attribution, category=category)
-            print(f"added {target}")
+        files, code = sfx_plinkfx.finish(wav, category, False, folder, project, suffixes)
+        if code:
+            return code
+        sfx_plinkfx.publish(files, destination, source, category)
     return 0
 
 
-def excerpt(project, recording, name, start, length, source, licence, attribution, replace):
-    """Cut a part of a recording into the project, as mono 16-bit, and record its licence."""
+def excerpt(project, recording, name, start, length, source_file, replace):
+    """Cut a part of a recording into the project, as mono 16-bit, and record it.
+
+    The source is read from a file: third parties write that text, and in a file no shell
+    ever expands it.
+    """
     if not NAME.fullmatch(name):
         raise ValueError(f"{name}: name the excerpt with letters, digits, - and _ only")
-    if not (source.strip() and licence.strip()):
-        raise ValueError("--source and --licence cannot be empty")
+    source = Path(source_file).read_text(encoding="utf-8").strip() if source_file else ""
     if not Path(recording).is_file():
         raise ValueError(f"{recording}: file missing")
-    licences.load(project)  # a broken manifest must fail before a file is in the project
+    audio_files.load(project)  # a broken manifest must fail before a file is in the project
     target = Path(project) / RECORDINGS_DIR / (name + ".wav")
     if target.exists() and not replace:
         raise ValueError(f"{target} already exists: choose another name, or add --replace")
@@ -232,7 +194,7 @@ def excerpt(project, recording, name, start, length, source, licence, attributio
             raise ValueError(f"{recording}: silent from {start} s for {length} s")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(cut, target)
-    licences.add(project, target.absolute(), "recording", source, licence, attribution)
+    audio_files.add(project, target.absolute(), "recording", source)
     print(f"added {target} ({result['duration']:.3f} s, true peak {result['true peak']:.1f} dBTP)")
     return 0
 
@@ -246,9 +208,7 @@ def main(argv=None):
     cutting.add_argument("name", help=f"name of the excerpt, written as {RECORDINGS_DIR}/<name>.wav")
     cutting.add_argument("--start", type=float, default=0.0, help="where the excerpt starts, in seconds")
     cutting.add_argument("--length", type=float, default=2.0, help="its length in seconds (default 2)")
-    cutting.add_argument("--source", required=True, help="where the recording comes from: pack, URL")
-    cutting.add_argument("--licence", required=True, help="its licence, for example CC0-1.0")
-    cutting.add_argument("--attribution", default="", help="the credit the licence asks for")
+    cutting.add_argument("--source-file", help="text file that says where the recording comes from")
     cutting.add_argument("--replace", action="store_true", help="overwrite an excerpt of that name")
     rendering = commands.add_parser("render", help="mix the layers of a recipe into the project")
     rendering.add_argument("project", help="folder of the game project")
@@ -267,7 +227,7 @@ def main(argv=None):
                 parser.error(f"--start is from 0, --length from 0.02 to {MAX_EXCERPT_S}")
             return excerpt(
                 args.project, args.recording, args.name, args.start, args.length,
-                args.source, args.licence, args.attribution, args.replace,
+                args.source_file, args.replace,
             )
         return render(args.project, args.recipe, args.category, args.replace, FORMATS[args.format])
     except (tools.MissingTool, ValueError, OSError) as error:

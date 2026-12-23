@@ -9,11 +9,6 @@ result stays with the human.
 
 Free, no API key, no account. It renders on the machine, without network.
 
-## Output licence
-
-CC0-1.0: plinkfx dedicates its sounds and every file rendered from them to the public domain
-(`LICENSE-SOUNDS` of the package). No credit needed.
-
 ## Styles covered
 
 Synthesised game sound effects from the plinkfx catalogue, with a retro to casual-game

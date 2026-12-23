@@ -8,6 +8,7 @@ import itertools
 import sys
 
 import score
+import tools
 
 # Share of the note time of an instrument that may lie outside the scale of the key.
 MAX_OUT_OF_KEY_SHARE = 0.10
@@ -19,11 +20,12 @@ LOW_CHORD_PITCH = "C3"
 MAX_REPEATED_BARS = 4
 # The same for the drum kit, which may hold one pattern for 16 bars.
 MAX_REPEATED_DRUM_BARS = 16
-# Share of the note time of an instrument that may lie at or above this pitch: a melody that
-# lives up there was refused by ear as shrill, and accepted an octave lower.
+# Share of the note time of an instrument at or above this pitch from which it is reported, a
+# starting point: some instruments sound shrill up there, and the user decides.
 HIGH_PITCH = "G5"
 MAX_HIGH_SHARE = 0.25
-# Bars in a row a drum kit may rest (a break): a longer rest is heard as a hole.
+# Bars in a row a drum kit may rest (a break) before the rest is reported, a starting point: it
+# can be a hole or a wanted silence, and the user decides.
 MAX_SILENT_DRUM_BARS = 2
 
 # Semitones above the tonic of the major and of the natural minor scale.
@@ -220,6 +222,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         song, midi = score.load_song(args.song)
+    except tools.MissingTool as error:
+        print(error, file=sys.stderr)
+        return 2
     except ValueError as error:
         print(f"{args.song}: {' '.join(str(error).splitlines())}", file=sys.stderr)
         return 2

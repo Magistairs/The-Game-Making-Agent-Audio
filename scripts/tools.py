@@ -1,5 +1,6 @@
 """Find the external tools the scripts call, and say how to install what the plugin needs."""
 
+import importlib
 import os
 import sys
 from pathlib import Path
@@ -46,4 +47,33 @@ def require(name):
         path = folder / file
         if path.is_file() and os.access(path, os.X_OK):
             return str(path)
-    raise MissingTool(f"{name} is not available. Install it with: {install_line(name)}")
+    raise missing(name)
+
+
+def missing(name):
+    return MissingTool(f"{name} is not available. Install it with: {install_line(name)}")
+
+
+class MissingModule:
+    """Stands for a Python module that is not installed: using it raises MissingTool."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __getattr__(self, attribute):
+        if attribute.startswith("__"):  # hasattr and copy ask for these: not a use of the module
+            raise AttributeError(attribute)
+        raise missing(self.name)
+
+
+def module(name):
+    """Return the Python module, or a stand-in when it is not installed.
+
+    A script then still starts and prints its help; the install line comes when it needs the
+    module, as for a tool of `require`."""
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError as error:
+        if error.name != name:  # installed, and one of its own imports fails: keep the cause
+            raise
+        return MissingModule(name)

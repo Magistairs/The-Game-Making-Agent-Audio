@@ -45,7 +45,7 @@ def test_pipeline_order_and_failed_measurement(tmp_path, monkeypatch, measured):
     checked = []
 
     def measurement(argv):
-        assert not (tmp_path / "audio-licences.json").exists()
+        assert not (tmp_path / "audio-files.json").exists()
         checked.append((Path(argv[0]).suffix, len(commands)))
         return measured
 
@@ -62,11 +62,11 @@ def test_pipeline_order_and_failed_measurement(tmp_path, monkeypatch, measured):
         assert outputs == []
     else:
         assert checked == [(".wav", 4), (".ogg", 4)]
-        assert outputs == ["audio-licences.json", "coin.ogg", "coin.wav"]
-        entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
-        assert [(e["path"], e["licence"], e["category"], e.get("loop")) for e in entries] == [
-            ("assets/audio/coin.ogg", "CC0-1.0", "impact", None),
-            ("assets/audio/coin.wav", "CC0-1.0", "impact", None),
+        assert outputs == ["audio-files.json", "coin.ogg", "coin.wav"]
+        entries = json.loads((tmp_path / "audio-files.json").read_text())["files"]
+        assert [(e["path"], e["category"], e.get("loop")) for e in entries] == [
+            ("assets/audio/coin.ogg", "impact", None),
+            ("assets/audio/coin.wav", "impact", None),
         ]
 
 
@@ -83,7 +83,7 @@ def test_the_shape_of_each_take_is_printed_once(tmp_path, monkeypatch):
         ("coin-2.wav", ["--category", "repeated", "--describe"]),
         ("coin-2.ogg", ["--category", "repeated"]),
     ]
-    entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
+    entries = json.loads((tmp_path / "audio-files.json").read_text())["files"]
     assert {entry["category"] for entry in entries} == {"repeated"}
 
 
@@ -118,9 +118,9 @@ def test_variants_are_written_as_takes(tmp_path, monkeypatch, options, suffixes)
     assert sorted(measured) == names
     assert len([args for args in commands if "-af" in args]) == 3  # the gain of each take
     assert sorted(path.name for path in (tmp_path / "assets" / "audio").iterdir()) == names
-    entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
-    assert [(e["path"], e["source"], e["licence"], e["attribution"]) for e in entries] == [
-        (f"assets/audio/{name}", "plinkfx sound coin", "CC0-1.0", "") for name in names
+    entries = json.loads((tmp_path / "audio-files.json").read_text())["files"]
+    assert [(e["path"], e["source"]) for e in entries] == [
+        (f"assets/audio/{name}", "plinkfx sound coin") for name in names
     ]
 
 
@@ -158,9 +158,9 @@ def test_recipe_of_the_project(tmp_path, monkeypatch):
 
     # plinkfx gets a copy in the temporary folder, never a path of the project.
     assert [args[1:3] for args in commands[:2]] == [["show", "sword-clash.json"], ["render", "sword-clash.json"]]
-    entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
-    assert [(e["path"], e["source"], e["licence"]) for e in entries] == [
-        (f"assets/audio/sword-clash.{suffix}", "audio/sfx/sword-clash.json", "CC0-1.0") for suffix in ("ogg", "wav")
+    entries = json.loads((tmp_path / "audio-files.json").read_text())["files"]
+    assert [(e["path"], e["source"]) for e in entries] == [
+        (f"assets/audio/sword-clash.{suffix}", "audio/sfx/sword-clash.json") for suffix in ("ogg", "wav")
     ]
 
 
@@ -170,7 +170,7 @@ def test_sound_of_another_source_is_only_replaced_on_request(tmp_path, monkeypat
     (tmp_path / "coin.json").write_text('{"layers":[{}]}')
     catalogue = [str(tmp_path), "coin", "--category", "impact"]
     recipe = [str(tmp_path), "coin.json", "--category", "impact"]
-    manifest = tmp_path / "audio-licences.json"
+    manifest = tmp_path / "audio-files.json"
 
     assert sfx_plinkfx.main(catalogue) == 0
     assert sfx_plinkfx.main(catalogue) == 0  # the same sound again
@@ -187,7 +187,7 @@ def test_sound_of_another_source_is_only_replaced_on_request(tmp_path, monkeypat
         manifest.write_text(text)
         assert sfx_plinkfx.main(catalogue) == 2
         (line,) = capsys.readouterr().err.splitlines()
-        assert line.startswith("audio-licences.json: ")
+        assert line.startswith("audio-files.json: ")
 
 
 @pytest.mark.parametrize(
@@ -204,7 +204,7 @@ def test_format_writes_measures_and_records_only_its_files(tmp_path, monkeypatch
     assert sorted(path.name for path in (tmp_path / "assets" / "audio").iterdir()) == sorted(
         f"coin.{suffix}" for suffix in written
     )
-    entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
+    entries = json.loads((tmp_path / "audio-files.json").read_text())["files"]
     assert [e["path"] for e in entries] == sorted(f"assets/audio/coin.{suffix}" for suffix in written)
 
 
@@ -218,7 +218,7 @@ def test_format_leaves_the_other_file(tmp_path, monkeypatch, value, other):
     left = tmp_path / "assets" / "audio" / f"coin.{other}"
 
     def sources():
-        entries = json.loads((tmp_path / "audio-licences.json").read_text())["files"]
+        entries = json.loads((tmp_path / "audio-files.json").read_text())["files"]
         return {e["path"].rsplit(".", 1)[1]: e["source"] for e in entries}
 
     assert sfx_plinkfx.main(catalogue) == 0
@@ -268,7 +268,7 @@ def test_gain_and_trim_before_the_ogg(tmp_path, monkeypatch, loop):
     # A loop is levelled on its integrated loudness, another effect on its maximum momentary loudness.
     assert filters == (["volume=3.00dB"] if loop else ["volume=2.50dB", trim])
     assert "libvorbis" in commands[-1]
-    assert [e.get("loop", False) for e in json.loads((tmp_path / "audio-licences.json").read_text())["files"]] == [loop] * 2
+    assert [e.get("loop", False) for e in json.loads((tmp_path / "audio-files.json").read_text())["files"]] == [loop] * 2
 
 
 def test_peak_limit_blocks_the_target(tmp_path, monkeypatch, capsys):
@@ -328,8 +328,15 @@ def test_the_evidence_stays_in_the_project_when_the_destination_is_elsewhere(tmp
     assert list(elsewhere.iterdir()) == []
 
 
-@pytest.mark.parametrize("argv, expected", [(["--list"], ["plinkfx", "list"]), (["--list", "ui"], ["plinkfx", "list", "ui"])])
-def test_list_prints_the_catalogue(monkeypatch, capsys, argv, expected):
+@pytest.mark.parametrize(
+    "argv, expected",
+    [
+        (["--list"], ["plinkfx", "list"]),
+        (["--list", "ui"], ["plinkfx", "list", "ui"]),
+        (["--show", "coin"], ["plinkfx", "show", "coin"]),
+    ],
+)
+def test_list_and_show_print_what_plinkfx_prints(monkeypatch, capsys, argv, expected):
     commands = []
 
     def command(args, cwd, **kwargs):
@@ -346,7 +353,8 @@ def test_list_prints_the_catalogue(monkeypatch, capsys, argv, expected):
     assert cwd != str(Path.cwd())  # never the current folder: the Windows shim would run a node.exe from it
 
 
-def test_list_without_plinkfx_gives_the_install_line(monkeypatch, capsys):
+@pytest.mark.parametrize("argv", [["--list"], ["--show", "coin"]])
+def test_list_and_show_without_plinkfx_give_the_install_line(monkeypatch, capsys, argv):
     def missing(name):
         if name != "plinkfx":
             return name
@@ -354,8 +362,20 @@ def test_list_without_plinkfx_gives_the_install_line(monkeypatch, capsys):
 
     monkeypatch.setattr(tools, "require", missing)
 
-    assert sfx_plinkfx.main(["--list"]) == 2
+    assert sfx_plinkfx.main(argv) == 2
     assert "Install it with" in capsys.readouterr().err
+
+
+def test_show_of_a_sound_plinkfx_does_not_know_gives_its_message(monkeypatch, capsys):
+    def command(args, **kwargs):
+        return subprocess.CompletedProcess(args, 1, stdout="", stderr="unknown sound: nosuch\n")
+
+    monkeypatch.setattr(tools, "require", lambda name: name)
+    monkeypatch.setattr(subprocess, "run", command)
+
+    assert sfx_plinkfx.main(["--show", "nosuch"]) == 2
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ("", "plinkfx failed: unknown sound: nosuch\n")
 
 
 def test_node_is_checked_before_plinkfx(tmp_path, monkeypatch, capsys):
@@ -383,7 +403,23 @@ def test_node_is_checked_before_plinkfx(tmp_path, monkeypatch, capsys):
     assert commands == [[str(plinkfx / "plinkfx"), "list"]]
 
 
-@pytest.mark.parametrize("argv", [[], ["project"],["project", "coin"], ["--list", "--category", "ui"], ["--list", "Bad;name"], ["project", "coin", "--category", "ui", "--variants", "5"]])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["project"],
+        ["project", "coin"],
+        ["--list", "--category", "ui"],
+        ["--list", "Bad;name"],
+        ["project", "coin", "--category", "ui", "--variants", "5"],
+        ["--show"],
+        ["--show", "Bad;name"],
+        ["--show", "recipe.json"],
+        ["--show", "coin", "--list"],
+        ["--show", "coin", "--category", "ui"],
+        ["project", "--show", "coin"],
+    ],
+)
 def test_arguments_rejected(tmp_path, argv):
     with pytest.raises(SystemExit) as exit:
         sfx_plinkfx.main(argv)

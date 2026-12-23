@@ -1,8 +1,12 @@
 """Each process renders into an empty sample project, with the real tools and SoundFont."""
 
-import licences
+import array
+import wave
+
+import audio_files
 import measure
 import render_music
+import score
 import setup_check
 import sfx_plinkfx
 import tools
@@ -37,11 +41,11 @@ def render_sound(project):
     assert sfx_plinkfx.main([str(project), SOUND, "--category", "ui"]) == 0
 
 
-def render_loop(project, soundfont, declarations=""):
-    licences.add(project, soundfont, "soundfont", "fluid-soundfont-gm", "MIT", "Frank Wen")
+def render_loop(project, soundfont, declarations="", output="assets/audio/loop.ogg", flags=()):
+    audio_files.add(project, soundfont, "soundfont", "fluid-soundfont-gm")
     song = (tools.PLUGIN_ROOT / "examples" / "night_walk.py").read_text(encoding="utf-8")
     (project / "song.py").write_text(song + declarations, encoding="utf-8")
-    args = [str(project), "song.py", "--soundfont", str(soundfont), "-o", "assets/audio/loop.ogg"]
+    args = [str(project), "song.py", "--soundfont", str(soundfont), "-o", output, *flags]
     assert render_music.main(args) == 0
 
 
@@ -56,10 +60,10 @@ def assert_same_render(first, second, files):
     for file in files:
         same = (first / file).read_bytes() == (second / file).read_bytes()
         assert same, f"{file}: the two renders differ"  # not the bytes: unreadable in a report
-    assert licences.load(first) == licences.load(second)
+    assert audio_files.load(first) == audio_files.load(second)
 
 
-def test_each_process_renders_a_measured_and_licensed_output(tmp_path):
+def test_each_process_renders_a_measured_and_recorded_output(tmp_path):
     fluid = require_tools(tmp_path)
 
     render_sound(tmp_path)
@@ -71,10 +75,10 @@ def test_each_process_renders_a_measured_and_licensed_output(tmp_path):
     loop = audio / "loop.ogg"
     assert measure.main([str(loop), "--category", "music", "--loop"]) == 0
     assert measure.measure(loop, False, measure.load_targets())[0]["duration"] >= 8
-    assert licences.main(["check", str(tmp_path)]) == 0
+    assert audio_files.main(["check", str(tmp_path)]) == 0
 
 
-def test_one_song_renders_measured_and_licensed_layers_and_variants(tmp_path):
+def test_one_song_renders_measured_and_recorded_layers_and_variants(tmp_path):
     fluid = require_tools(tmp_path)
 
     render_loop(
@@ -103,10 +107,38 @@ def test_one_song_renders_measured_and_licensed_layers_and_variants(tmp_path):
     same = low.read_bytes() == (audio / "loop-plain.ogg").read_bytes()
     assert not same, "the transposed variant is not transposed"
 
-    assert licences.main(["check", str(tmp_path)]) == 0
-    named = {entry["path"]: entry.get("soundfonts") for entry in licences.load(tmp_path)}
+    assert audio_files.main(["check", str(tmp_path)]) == 0
+    named = {entry["path"]: entry.get("soundfonts") for entry in audio_files.load(tmp_path)}
     for file in (*layers, fast, low):
         assert named[file.relative_to(tmp_path).as_posix()] == [fluid.name], file.name
+
+
+def test_a_full_send_rings_longer_after_a_short_note_than_none(tmp_path):
+    fluid = require_tools(tmp_path)
+    note = {"lead": [("C5", 0.5), (None, 7.5)]}  # 0.25 s, then 3.75 s of rest
+    song = {"tempo": 120, "key": "C", "instruments": {"lead": 73}, "sections": {"a": note}}
+    midi = score.render(song | {"form": ["a"]})
+    energy = []
+    for send in (0, 1):
+        reverb = {"send": {"lead": send}}
+        [stem] = render_music.render_stems(midi, fluid, tmp_path, reverb=reverb)
+        after = tmp_path / "after.wav"
+        command = [tools.require("ffmpeg"), "-v", "error", "-y", "-ss", "0.6", "-i", str(stem)]
+        render_music.run([*command, "-c:a", "pcm_s16le", str(after)])
+        with wave.open(str(after), "rb") as audio:
+            samples = array.array("h", audio.readframes(audio.getnframes()))
+        energy.append(sum(s * s for s in samples))
+    dry, wet = energy
+    assert wet > 1000 and wet > 10 * dry
+
+
+def test_a_long_reverb_passes_every_check_of_a_loop_its_layers_its_variants_and_a_piece(tmp_path):
+    fluid = require_tools(tmp_path)
+    reverb = 'REVERB = {"send": {"keys": 0.6, "lead": 1}, "size": 1, "level": 1}\n'
+    parts = 'LAYERS = {"base": ["keys", "bass", "drums"], "lead": ["lead"]}\n'
+    variants = 'VARIANTS = {"fast": {"tempo_factor": 1.25}}\n'
+    render_loop(tmp_path, fluid, reverb + parts + variants)  # fails on a seam that clicks
+    render_loop(tmp_path, fluid, reverb, "assets/audio/piece.ogg", ["--piece"])
 
 
 def test_a_sound_effect_rendered_twice_gives_the_same_bytes(tmp_path):

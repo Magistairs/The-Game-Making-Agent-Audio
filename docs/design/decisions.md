@@ -42,3 +42,15 @@ This is guidance for choosing examples. The current milestone stays unchanged.
 - **Why:** in a real game, the six weapon sounds made with `sfx-plinkfx` were all replaced by ear ("too high: glass, small bells") by sounds built with throwaway scripts outside the plugin, from layered CC0 recordings or synthesis written by hand; the music was sent back several times (too high, hollow passages). The plugin learned nothing from it. `measure.py --describe` shows the fault in numbers (at most 2.4 % of the energy from 4000 Hz up in the six chosen sounds, 19 % and 25 % in the plinkfx shotgun and gunshot), but no skill reads it.
 - **Replaces:** M2 as the current milestone; "SFX is a thin process that drives plinkfx" as the whole of the work on sound effects ([market.md](market.md), conclusions): the plinkfx process stays; "waits for a prototype in M3" of the decision of 2026-12-15 on melodies, which is now in the current milestone.
 - **Refused:** adopting the layered process before the owner hears it; improving `sfx-plinkfx` alone (the owner also refused lower synthesised versions of the weapon sounds); sound effects first and the melody prototype in a later milestone; music left out.
+
+## 2026-12-22 The plugin does nothing about licences
+- **Decision:** no script refuses, asks for, records, checks or reports a licence or a credit, recordings of `sfx-layers` included. The `check` and `credits` commands and the licence sections of the skills and process sheets go. The project file stays as a technical list only (path, kind, source, SoundFonts, category, loop), because `rebuild.py` and `measure.py --all` read it, under a neutral name: `audio-files.json`. A project that still has `audio-licences.json` keeps working, and what its user wrote in it is never deleted.
+- **Why:** users may make sounds for themselves or for a trial, and their licences are theirs to manage. The model sees to it with the user when the subject comes up.
+- **Replaces:** "A missing licence never blocks a render" (2026-12-15), which still recorded an empty licence and kept `licences.py check`; the rule of `sfx-layers` that refuses a recording without a licence; "Output licence" in the process sheets.
+- **Refused:** keeping the refusal for recordings only; optional licence fields with a credits command; removing the project file altogether.
+
+## 2026-12-22 The hummed and pictured melodies are adopted
+- **Decision:** the prototype of a melody from a voice recording (#298) or a picture of a rough score (#297) is adopted, and merged into `develop` (#362). What the user hums or draws is a rough idea: Claude corrects it, continues it and arranges it without distorting it, and asks only whether it is their tune. Exact notes are for a user who asks for them.
+- **Why:** the owner tried both on their own recordings and sketch, and accepted them. Their sung notes are not exact, so confirming each note was the wrong question.
+- **Replaces:** "a prototype for M3" (2026-12-15); the note-by-note confirmation of the prototype.
+- **Refused:** nothing

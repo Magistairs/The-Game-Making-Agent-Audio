@@ -44,7 +44,7 @@ python3 scripts/direction.py song <project folder> <song file> --style <name> --
 
 `check` prints one line per style: its SoundFont, number of instruments (kit included) and
 moods. It exits 1 with one line per problem, naming the field, or one line when the project has
-no such file. It does not check that the SoundFont exists or is licensed.
+no such file. It does not check that the SoundFont exists.
 
 `song` first checks the file in the same way, then loads the song as `scripts/score.py` does
 (a relative path starts at the project folder) and prints one `ok` or `FAIL` line for each of:

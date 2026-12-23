@@ -1,7 +1,11 @@
-# Licence manifest
+# Audio files
 
-A project that uses the plugin keeps `audio-licences.json` at its root: the source and licence
-of every audio file and SoundFont.
+A project that uses the plugin keeps `audio-files.json`, its manifest, at its root: the source
+of every audio file and SoundFont, and how to measure and rebuild each file.
+
+A project that only has the former `audio-licences.json` is read from it, and the first write
+renames it, keeping every entry and field. With both files, `audio-files.json` is used, the old
+one is left alone and one line says so.
 
 ```json
 {
@@ -9,16 +13,12 @@ of every audio file and SoundFont.
     {
       "path": "FluidR3_GM.sf2",
       "kind": "soundfont",
-      "source": "Debian package fluid-soundfont-gm",
-      "licence": "MIT",
-      "attribution": "Frank Wen"
+      "source": "Debian package fluid-soundfont-gm"
     },
     {
       "path": "assets/audio/loop.ogg",
       "kind": "music",
       "source": "audio/src/loop.py",
-      "licence": "CC0-1.0",
-      "attribution": "",
       "soundfonts": ["FluidR3_GM.sf2"]
     }
   ]
@@ -29,16 +29,15 @@ of every audio file and SoundFont.
 |---|---|
 | `path` | relative to the project root, with `/`; only the file name for a file outside the project (an installed SoundFont) |
 | `kind` | `sfx`, `music`, `soundfont`, or `recording` (an excerpt a layered sound effect is mixed from) |
-| `source` | where the file comes from: recipe or score, pack, URL, package |
-| `licence` | its licence; empty when nobody stated it (a SoundFont the plugin recorded itself): `check` reports it and `credits` lists it as a gap |
-| `attribution` | the credit the licence asks for, or empty |
+| `source` | where the file comes from: recipe or score, pack, URL, package; empty when nobody stated it |
 | `soundfonts` | only on a file rendered through SoundFonts: their `path` values |
 | `category` | optional: the category of `scripts/measure_targets.json` the file is measured against (`ui`, `repeated`, `impact`, `music`) |
 | `loop` | optional, `true` when the file loops; absent means it does not |
 
-`render_music.py` renders with a SoundFont that has no entry, or an empty licence. After a
-render that passes, it adds the missing SoundFont entry with an empty licence and no source; an
-existing entry is never changed, and its licence and attribution are copied to the files.
+Other fields you add are kept, also when the file is rendered or added again.
+
+`render_music.py` renders with a SoundFont that has no entry. After a render that passes, it
+adds the missing SoundFont entry with no source; an existing entry is never changed.
 
 The process scripts write `category` and `loop`. A layer of a layered song has `loop` but no
 `category`: it is quieter than the mix by design, so it has no loudness target.
@@ -46,10 +45,9 @@ The process scripts write `category` and `loop`. A layer of a layered song has `
 ## Commands
 
 ```sh
-python3 scripts/licences.py add <project> <file> --kind music --source <text> --licence <text> \
-    [--attribution <text>] [--soundfont <file>]... [--category <name>] [--loop]
-python3 scripts/licences.py check <project>
-python3 scripts/licences.py credits <project> [--output <file>]
+python3 scripts/audio_files.py add <project> <file> --kind music --source <text> \
+    [--soundfont <file>]... [--category <name>] [--loop]
+python3 scripts/audio_files.py check <project>
 python3 scripts/measure.py --all <project>
 ```
 
@@ -66,7 +64,6 @@ when the manifest is missing or broken, and 0 otherwise.
 
 - an audio file or SoundFont under `assets/audio/` or `audio/` has no entry;
 - a SoundFont listed in an entry's `soundfonts` has no entry of its own;
-- an entry has an empty licence;
 - an entry of a kind other than `soundfont` has a `path` that is not a file of the project (a
   `soundfont` entry may name a file installed outside it);
 - an entry's `source` is a file of the project that is missing: a relative path ending in `.json`
@@ -77,17 +74,6 @@ when the manifest is missing or broken, and 0 otherwise.
 
 An unreadable manifest and entries without a usable `path` are named first, then the other
 problems, sorted by path.
-
-`credits` prints the credit lines the game owes for the audio files under `assets/audio/` and
-`audio/`, as `<attribution> (<licence>)`: the attribution of each file's entry and of every
-SoundFont in its `soundfonts`. Lines are unique and sorted. An empty attribution gives no line,
-and stderr says how many files need no credit. `--output <file>` writes the lines to a text file
-(absolute, or relative to the project) instead of stdout.
-
-It exits 1, after printing what it could, with one stderr line per gap, worded as in `check`: a
-file without an entry, a `soundfonts` name without an entry, a file or SoundFont with an empty
-licence (not counted among the files that need no credit), or a broken manifest or
-`soundfonts` list. It does not look for the other problems of `check`: run that first.
 
 ## Rebuilding
 
@@ -104,7 +90,10 @@ that made it, and needs these keys:
 | `sfx` | `category` | `ui`, `repeated` or `impact` |
 | `music` | `source` | the path of a song `.py` file of the project |
 | `music` | `category` | `music` |
-| `music` | `soundfonts` | exactly one SoundFont (its licence may be empty) |
+| `music` | `soundfonts` | exactly one SoundFont |
+
+A `music` entry with `loop` is rendered as a loop, one without it as a piece
+([score format](score-format.md#loop-or-piece)).
 
 An entry missing one of them is skipped with the name of the key: nothing is guessed. Its `path`
 must be relative to the project. The file name of a sound effect must be the one its source gives
@@ -115,7 +104,7 @@ It prints one line per file:
 
 - `same`: the render gives the same bytes;
 - `changed`: with duration, true peak and loudness before and after. Without `--check`, the file
-  is replaced and its entry updated (a swapped SoundFont changes the licence);
+  is replaced and its entry written again;
 - `skipped: <reason>`: the file and its entry are left alone.
 
 `--only` takes a `path` of the manifest, or a pattern with `*` and `?` (quote it). `--check`

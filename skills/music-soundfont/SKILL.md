@@ -1,6 +1,6 @@
 ---
 name: music-soundfont
-description: Use when composing a standalone music track or looping theme. Write the score in code, render with a SoundFont and FluidSynth, measure the OGG and record its licence.
+description: Use when composing a standalone music track or looping theme, from a brief, a hummed recording or a picture of a score. Write it in code, render it with a SoundFont, measure the OGG and record it.
 ---
 
 # Music through a SoundFont
@@ -9,8 +9,11 @@ See [sheet.md](sheet.md) for what this process costs and produces. If a tool or 
 is missing, run the `tgma-audio:setup` skill: never install or download anything.
 
 1. **Gather the brief**, before writing the song: the style, the use in the game (menu,
-   exploration, combat, boss...), the mood, an approximate loop length, and whether the loop
-   must crossfade with another loop of the project. Ask for what is not given. When nobody can
+   exploration, combat, boss...), the mood, an approximate length, whether the track **loops or
+   ends**, and whether a loop must crossfade with another loop of the project. Ask for what is not
+   given: when the request does not say, ask whether the track loops (the default, and always
+   so for gameplay music) or is a **piece**, which starts, builds, ends and plays once (a
+   cutscene, a trailer, credits, sometimes a menu theme). When nobody can
    answer (unattended run), take each from the project's design documents, or else assume it
    (instruments: acoustic piano, acoustic bass, strings), and state each assumption in your
    report. When the new loop must crossfade with an existing one, read that song file first and
@@ -21,10 +24,15 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    (among the installed ones), instruments, tempo in BPM, melody. Skip what the request already
    settles. For the first four, offer 2 or 3 fitting options (fewer when fewer SoundFonts are
    installed), one line each on what it suits, plus "choose for me"; one answer may hand over
-   all the remaining choices. The melody is optional: the user types notes (`C4 D4 E4`, with or
-   without durations) or lets you compose it. Keep typed notes as the song's theme and state
-   the rhythm you assumed when none was given. When a loop must crossfade with another, offer
-   no choice that changes its key, chords, tempo or length. Ask no licence question.
+   all the remaining choices. For the instruments, read [arrangement.md](arrangement.md) first:
+   it lists the presets of a SoundFont and offers samples of a bowed or wind lead. The melody
+   is optional: the user types notes (`C4 D4 E4`, with or without durations), gives a recording of themselves humming it or a picture of a rough score
+   (see below), or lets you compose it. Keep typed notes as the song's theme and state the
+   rhythm you assumed when none was given. When a loop must crossfade with another, offer no
+   choice that changes its key, chords, tempo or length.
+
+   **A melody from a recording, a picture of a score or exact notes:** when the user brings a
+   recording or a picture, or asks for their exact notes, read [melody.md](melody.md) first (unattended too).
 
    **Audio direction:** `audio/audio-direction.json` ([format](../../docs/audio-direction.md)).
 
@@ -43,43 +51,40 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    - **No file, nobody to answer:** fall back as above, and report that the project has no
      audio direction. Never write the file.
 
-   For that proposal, or without a file, pick General MIDI programs that fit the style,
-   numbered from 0 as in the score format:
-
-   | Style | Programs | Drum kit |
-   |---|---|---|
-   | fantasy, orchestral | 48 strings, 73 flute, 68 oboe, 60 French horn, 46 harp, 47 timpani | none |
-   | village, folk, medieval | 24 nylon guitar, 74 recorder, 110 fiddle, 32 acoustic bass | none |
-   | ambient | 89 warm pad, 95 sweep pad, 11 vibraphone, 46 harp | none |
-   | pop | 0 piano, 25 steel guitar, 33 electric bass, 48 strings | standard (0) |
-   | rock | 29 overdriven guitar, 30 distortion guitar, 34 picked bass | standard (0) |
-   | jazz | 0 piano, 66 tenor sax, 11 vibraphone, 32 acoustic bass | standard (0) |
-   | chiptune | 80 square lead, 81 saw lead, 38 synth bass | standard (0) |
-   | electronic | 81 saw lead, 90 polysynth pad, 38 synth bass | standard (0) |
-
-   Synth leads and square waves (programs 80-87) are for chiptune or electronic styles only:
-   elsewhere they sound like a retro game. Synth basses (38, 39) do too.
+   For that proposal, or without a file, pick programs that fit the style, from the table of
+   [arrangement.md](arrangement.md#programs-by-style).
 2. **Write the song** in the game project (for example `audio/src/theme.py`), in the format of
    `${CLAUDE_PLUGIN_ROOT}/docs/score-format.md`. A full example is
    `${CLAUDE_PLUGIN_ROOT}/examples/night_walk.py`. Compose your own melody: a style reference
-   given by the user describes a track, never copy its melody. End the song so that it leads
-   back to its start, since it loops.
+   given by the user describes a track, never copy its melody. End a loop so that it leads
+   back to its start.
+
+   **Arrange it** with [arrangement.md](arrangement.md), read before you write the song (unattended
+   too): the role of each instrument, the figure of the bass, the sound and phrasing of the lead.
+
+   **A piece** does not lead back to its start. Give it, as sections of the `form`:
+   - an intro: few instruments, low velocity;
+   - a build: sections that add instruments, density, register and velocity up to a climax, so
+     that the climax is clearly louder than the intro;
+   - an ending: a cadence onto the home chord, held as the last note. The render keeps what
+     rings after it, so write no rest for it.
 
    Phone and laptop speakers play almost nothing under about 200 Hz: a bass or drum part that
    must be heard there also needs energy between about 200 and 600 Hz (picked bass, low toms).
-   In gameplay music, keep the beat going through every section unless a break is wanted: a
-   section without it is heard as a hole.
+   Decide from the brief where the beat plays and where it rests: in gameplay music a rest can be
+   heard as a hole, or be the tension that a stealth or horror track wants.
 
    **Lint the song before rendering** (after the cautions of steps 3, names, and 4, Python code,
    `python` on Windows): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lint_score.py" "audio/src/theme.py"`
    prints one line per fault its notes show
    ([Lint](../../docs/score-format.md#lint)). Change the song for each finding, or keep it when
-   the style wants it. `high register` (a synth lead that lives at or above G5 was refused by ear as
-   shrill: move it an octave down first, and only then choose a softer instrument; a piano
-   in that register was liked) and
-   `silent drums` (a rest of more than 2 bars is heard as a hole in gameplay music) are the two
-   a listener notices first: fix them unless the brief asks for that sound. A
+   the style wants it, except for `high register` and `silent drums`: these are matters of taste,
+   so change nothing for them unless the brief or the user asks. Name them in the hand-over with
+   their instrument and place, and let the user decide after listening. In a piece, a finding
+   `across the loop point` does not apply. A
    finding never blocks a render; name each finding you kept, and why, in the hand-over.
+   A finding on the user's own melody (typed, or from a recording or a picture)
+   is named to them and never fixed without asking.
 
    With a direction file, check the song before rendering, after the cautions of steps 3 (names)
    and 4 (Python code, `python` on Windows). Fix a `FAIL` in the song, or ask the user before
@@ -95,10 +100,12 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    arranged three ways; its tempos differ, do not copy that).
    With a direction file, these moods are the `moods` of its style, each with its tempo and key;
    when they cannot crossfade, tell the user (changing them is a change of direction).
+   Hand over, besides the loops, one file that plays them one after the other, so that the user
+   hears the changes: *Preview the changes* in step 5 of
+   `${CLAUDE_PLUGIN_ROOT}/skills/music-adaptive/SKILL.md`.
 3. **Choose a SoundFont** that fits the game (with a direction file: the style's), among the installed
    ones (`setup_check.py` lists them). An installed SoundFont is used at once: it needs no entry
-   in `audio-licences.json` and you never ask for its licence. The render adds the entry with an
-   empty licence unless the manifest has one; never invent a licence.
+   in `audio-files.json`, and the render adds it.
    If the SoundFont's file name (or a sub-folder name), a style or mood name of the direction
    file, or a file or folder name in a song or output path, has a control character, newline
    included, or one of ``$ ` " \ ; & | < > ( )``, never put it in a shell command: stop and ask
@@ -113,6 +120,9 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
        --soundfont "<name of the SoundFont>" -o "assets/audio/theme.ogg"
    ```
 
+   For a piece, add `--piece`: the file goes on until the last note has died away, and its loop
+   seam is not checked.
+
    Song, `-o` and `--soundfont` paths are absolute or relative to the project folder; outside it, a
    SoundFont is matched in the manifest by file name (give its full path, not a symlink to it).
 
@@ -120,32 +130,57 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    `tgma-audio:music-adaptive` skill.
 
 5. **Balance** with a `MIX` dictionary in the song file, the gain of an instrument in dB (0
-   when absent): `MIX = {"drums": -3, "lead": 2}`.
+   when absent): `MIX = {"drums": -3, "lead": 2}`. Compare the lead with each other instrument
+   (`--lead`) as in [arrangement.md](arrangement.md#lead).
    **Place** the instruments with a `PAN` dictionary, from -1 (left) to 1 (right), centre when
    absent: `PAN = {"guitar": -0.5, "lead": 0.4}`. Keep the bass, the kick (the drums) and the lead
    in the middle or close to it, and put parts that double each other apart, one on each side.
-   Without `PAN` every instrument is in the centre and the loop is close to mono.
+   Without `PAN` every instrument is in the centre and the track is close to mono.
+   **Give it space** with a `REVERB` dictionary ([format](../../docs/score-format.md#reverb)), unless
+   the style is dry (chiptune): `REVERB = {"send": {"lead": 0.5, "strings": 0.7, "bass": 0.05}, "size": 0.7}`.
+   Keep the bass and the kick (the drums) nearly dry, 0 to 0.1, since a wet low end gets muddy; send
+   the lead and the accompaniment more, and sustained parts (pads, strings, choir) the most. An
+   instrument left out is dry. If the render prints that an instrument still rings and the rest is
+   cut, change its program (the sound itself dies away too slowly) or lower `size`.
+
+   **Close to mono.** When the `side under mid` line of the render carries a warning, widen the track
+   and render again. `PAN` alone may not be enough: place the parts further apart (0.6 to 0.9 on each
+   side, not 0.3), write a second part that answers or doubles the first on the other side, raise the
+   `REVERB` sends and `size`, and lower a centred part that covers the rest with `MIX`. The limit
+   of the warning (12 dB) is a starting point, not a rule. If you keep
+   the warning (the style or the brief wants it), name it in the hand-over with the reason.
 6. **Fix a failed check** (exit 1: nothing is written or recorded, so an older file of that name
    stays: look at the exit code before you hand over or reuse the file):
    - `true peak`: lower the gain of the loudest instrument, often the drums;
    - `dc offset`: one instrument usually causes it, often a synth bass: change its program;
    - `leading silence` or `trailing silence`: start and end the song with notes, not rests;
-   - `loop seam`: make the last bar lead into the first.
-7. **Hand over** the file. You cannot hear it: never say it sounds good. Give it as a Markdown link
-   to its absolute path (`[theme.ogg](file:///abs/path/theme.ogg)`; a bare URL is often not
-   clickable in a terminal) and, in an interactive session, offer to play it
-   (`ffplay -nodisp -autoexit -loop 2 "<file>"` to hear the seam). Report the measured values,
+   - `loop seam` (never for a piece): make the last bar lead into the first.
+7. **Reread the request first**, then the song file: check each instrument the user named and each
+   role they gave (who plays the melody, the bass, the accents) in every section of the `form`.
+   Fix what differs and render again, or name the difference in the hand-over.
+
+   **Hand over** each output OGG: put the file itself in the conversation with the session's
+   tool that sends files, and give a Markdown link to its absolute path
+   (`[theme.ogg](file:///abs/path/theme.ogg)`). A link alone is not enough (the user may be on a
+   phone): give it alone only when the session has no such tool. With no such tool, in an
+   interactive session, offer to play it (`ffplay -nodisp -autoexit -loop 2 "<file>"`; without
+   `-loop 2` for a piece).
+   Never play a sound unasked. You cannot hear it: never say that it sounds good.
+
+   Report the measured values,
    the width (`side under mid` of `measure.py`, in dB: the smaller, the wider; information, not a
-   check), what to listen for (loop point, balance, placement), and the chosen instruments (General MIDI name and
-   program, drum kit) with their style, the SoundFont, the tempo and who chose the melody (the
-   user or you), so that the user can ask for others. Name the style and
+   check; with its warning and why you kept it, if it has one), what to listen for (balance, placement, and the loop point, or the build and the ending
+   of a piece), and the chosen instruments (General MIDI name and
+   program, drum kit; which of them the user did not ask for, with their role) with their style,
+   the SoundFont, the tempo and who chose the melody (the user or you), so that the user can ask
+   for others. For a melody from a recording or a picture, add what
+   [melody.md](melody.md#hand-over) lists. Name the style and
    mood of the direction used, or say that the project has no audio direction.
-   Read the `quietest passage` line of the measurements: how far the quietest 3 s of the loop
-   are under its loudness as a whole, and when. A passage more than 3 LU under was heard as a
-   hole in gameplay music (one game, one owner: 3.7 LU sent back, 1.6 LU and less kept). Fill
-   it before the hand-over (an instrument that rests there, a beat that stops), unless the
-   brief asks for a quiet passage. Name it to the user with its time in every case: filled,
-   kept on purpose, or still more than 3 LU under after you tried. If the user finds
+   Read the `quietest passage` line of the measurements: how far the quietest 3 s of the track
+   are under its loudness as a whole, and when. Report both to the user in every case, with what
+   causes it (an instrument that rests there, a beat that stops; in a piece, often the intro or
+   the ending, where the last note dies away). It can be heard as a hole or as a wanted rest: the
+   user decides, so fill it only when the brief or the user asks. If the user finds
    the music too high or shrill, move the melody and arpeggios down an octave in every section,
    layer and track that plays them (capping only the top notes is too little), and replace a
    bright program. If the user hears clipping or dropouts the measurements do not show, check

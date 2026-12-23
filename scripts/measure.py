@@ -21,7 +21,7 @@ import wave
 import zlib
 from pathlib import Path
 
-import licences
+import audio_files
 import tools
 
 TARGETS_FILE = Path(__file__).with_name("measure_targets.json")
@@ -34,6 +34,9 @@ PAD_S = 0.5
 SHORT_TERM_S = 3.0  # the window of the short-term loudness (BS.1770)
 # The steps between neighbouring samples this close to the seam say what is normal there.
 SEAM_WINDOW_S = 0.01
+# A track whose side is further under its mid (a quarter of its amplitude) is reported as close to
+# mono: a starting point for the warning, never a failed check.
+NEAR_MONO_DB = 12
 # --describe is for sound effects (docs/describe.md).
 MAX_DESCRIBE_S = 10
 LEVEL_BLOCK_S = 0.01  # the level is the RMS of blocks this long
@@ -368,10 +371,10 @@ def category_line(category, files):
 def measure_all(project, targets):
     """Measure each sound of the manifest that has a category, and compare those of a category."""
     root = Path(project)
-    if not (root / licences.MANIFEST).is_file():
-        print(f"{project}: no {licences.MANIFEST}", file=sys.stderr)
+    if not audio_files.manifest_file(root).is_file():
+        print(f"{project}: no {audio_files.MANIFEST}", file=sys.stderr)
         return 2
-    entries, broken = licences.readable_entries(root)
+    entries, broken = audio_files.readable_entries(root)
     for line in broken:
         print(line, file=sys.stderr)
     rows = [("path", "category", "duration", "loudness", "true peak", "defects")]
@@ -433,7 +436,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--all", metavar="PROJECT",
-        help="measure every sound of the project's licence manifest, instead of one file",
+        help="measure every sound of the project's audio manifest, instead of one file",
     )
     args = parser.parse_args(argv)
     if args.all is not None:
@@ -467,7 +470,10 @@ def main(argv=None):
         else:
             print(f"{name}: {value:.3f} {UNITS[name]}")
     if args.category == "music":  # information only: the width is never a defect
-        print(f"side under mid: {'n/a (mono or silent)' if width is None else f'{width:.1f} dB'}")
+        text = "n/a (mono or silent)" if width is None else f"{width:.1f} dB"
+        if width is not None and width > NEAR_MONO_DB:
+            text += f" (warning: close to mono, more than {NEAR_MONO_DB} dB under)"
+        print(f"side under mid: {text}")
         if quietest:  # information only: a quiet passage may be a choice
             depth, start, end = quietest
             print(

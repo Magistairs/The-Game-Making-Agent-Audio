@@ -1,11 +1,14 @@
 """The music render pipeline, with fakes for FluidSynth, ffmpeg and the measurement.
 
-The layer sum test alone runs the real ffmpeg.
+The tests that use `real_ffmpeg` run the real ffmpeg.
 """
 
 import array
 import json
 import math
+import re
+import shlex
+import struct
 import threading
 import time
 import wave
@@ -14,7 +17,7 @@ from pathlib import Path
 import mido
 import pytest
 
-import licences
+import audio_files
 import render_music
 import tools
 
@@ -51,15 +54,142 @@ def commands(monkeypatch, tmp_path):
 
     monkeypatch.setattr(render_music.tools, "require", lambda name: name)
     monkeypatch.setattr(render_music.subprocess, "run", run)
-    monkeypatch.setattr(
-        render_music.measure, "measure", lambda *a: ({"integrated loudness": -30.0}, False)
-    )
+    levels = {"integrated loudness": -30.0, "sample peak": -math.inf}
+    monkeypatch.setattr(render_music.measure, "measure", lambda *a: (levels, False))
     return ran, rendered
+
+
+REVERB = 'REVERB = {"send": {"lead": 0.5}, "size": 0.9}\n'
+
+
+def reverbs(ran):
+    """The -o settings of each FluidSynth command."""
+    stems = [c for c in ran if c[0] == "fluidsynth"]
+    return [[c[i + 1] for i, a in enumerate(c) if a == "-o"] for c in stems]
+
+
+WET = ["synth.reverb.room-size=0.900000", "synth.reverb.level=0.900000", "synth.reverb.width=1.000000"]
+DRY = ["synth.reverb.active=0"]
+
+
+def test_the_skill_preview_is_written_outside_the_assets_and_not_recorded(
+    monkeypatch, tmp_path, commands
+):
+    guide = Path(__file__).resolve().parents[2] / "skills/music-soundfont/melody.md"
+    text = re.sub(r"\\\n\s*", "", guide.read_text(encoding="utf-8"))
+    (line,) = [l for l in text.splitlines() if "render_music.py" in l and "--preview" in l]
+    args = shlex.split(line)[2:]
+    args = [{"<project folder>": ".", "<name of the SoundFont>": "font.sf2"}.get(a, a) for a in args]
+    melody = next(a for a in args if a.endswith(".py"))
+    (tmp_path / melody).parent.mkdir(parents=True)
+    (tmp_path / melody).write_text(track_song(1), encoding="utf-8")
+    monkeypatch.setattr(render_music.measure, "main", lambda argv: pytest.fail("not a loop"))
+    peaky = {"integrated loudness": -30.0, "true peak": -6.0}
+    monkeypatch.setattr(render_music.measure, "measure", lambda *a: (peaky, False))
+
+    assert render_music.main(args) == 0
+
+    assert (tmp_path / args[args.index("-o") + 1]).is_file()
+    assert audio_files.check(tmp_path) == []  # no audio file in the game's folders without an entry
+    assert not (tmp_path / audio_files.MANIFEST).exists()
+    encode = commands[0][-1]  # -30 LUFS asks for +12 dB, the true peak only leaves 4.5
+    assert encode[encode.index("-af") + 1] == "volume=4.50dB"
+
+
+def arrangement_command(option, project):
+    """The arguments of the command of the arrangement guide that has this option."""
+    guide = Path(__file__).resolve().parents[2] / "skills/music-soundfont/arrangement.md"
+    text = re.sub(r"\\\n\s*", "", guide.read_text(encoding="utf-8"))
+    [line] = [l for l in text.splitlines() if "render_music.py" in l and option in l]
+    values = {
+        "<project folder>": str(project),
+        "<song file>": "song.py",
+        "<name of the SoundFont>": "font.sf2",
+        "<output file>": "assets/audio/loop.ogg",
+        "<lead instrument>": "lead",
+    }
+    return [values.get(a, a) for a in shlex.split(line)[2:]]
+
+
+def soundfont(*presets):
+    """The bytes of a SoundFont that holds only its preset headers: (name, number, bank)."""
+
+    def chunk(name, data):
+        return name + struct.pack("<I", len(data)) + data + b"\0" * (len(data) % 2)
+
+    records = [struct.pack("<20sHH14x", *p) for p in (*presets, (b"EOP", 0, 0))]
+    info = chunk(b"LIST", b"INFO" + chunk(b"INAM", b"odd"))
+    samples = chunk(b"LIST", b"sdta" + chunk(b"smpl", b"phdr!"))
+    headers = chunk(b"LIST", b"pdta" + chunk(b"phdr", b"".join(records)))
+    return chunk(b"RIFF", b"sfbk" + info + samples + headers)
+
+
+def test_the_guide_lists_the_bank_0_presets_and_leaves_no_file(tmp_path, capsys):
+    font = tmp_path / "font.sf2"
+    font.write_bytes(
+        soundfont(
+            (b"Slow\nViolin\0junk", 40, 0), (b"Standard", 0, 128), (b"Grand", 0, 0), (b"Other", 1, 8)
+        )
+    )
+
+    assert render_music.main(arrangement_command("--presets", tmp_path)) == 0
+
+    assert capsys.readouterr().out == "0 Grand\n40 Slow?Violin\n"
+    assert list(tmp_path.iterdir()) == [font]
+
+    for broken in (b"", b"not a SoundFont", soundfont()[:-20]):
+        font.write_bytes(broken)
+        assert render_music.main(arrangement_command("--presets", tmp_path)) == 2
+        assert f"{font}: cannot read its presets" in capsys.readouterr().err
+
+
+def test_the_guide_prints_each_level_in_the_mix_against_the_lead(tmp_path, capsys, real_ffmpeg):
+    """Real ffmpeg; FluidSynth is faked by one tone for all, so the levels are those of the mix."""
+    rendered = []
+
+    def same_tone(midi):
+        rendered.append(midi.tracks[1].name)
+        return [0] * 240000 if rendered[-1] == "drums" else swelling_tone("bass")
+
+    # The bass is louder than the lead: information, so the render still passes.
+    declarations = 'MIX = {"bass": 6}\nPAN = {"bass": -1}\nLAYERS = {}\n'
+    real_ffmpeg(LAYERED + declarations, same_tone)
+
+    assert render_music.main(arrangement_command("--lead", tmp_path)) == 0, capsys.readouterr().out
+
+    lines = capsys.readouterr().out.splitlines()
+    levels = lines[lines.index("levels in the mix, against 'lead':") + 1 :]
+    # In amplitude, the left side is 1 (lead) + 2 (bass), the right side 1, for -18 LUFS in all.
+    [bass] = re.findall(r"^  'bass': (\S+) LUFS, (\S+) LU$", levels[0])
+    [lead] = re.findall(r"^  'lead': (\S+) LUFS$", levels[1])
+    assert float(bass[0]) == pytest.approx(-22, abs=0.2)
+    assert float(bass[1]) == pytest.approx(3, abs=0.11)
+    assert float(lead) == pytest.approx(-25, abs=0.2)
+    assert levels[2:] == ["  'drums': silent"]
+    assert sorted(rendered) == ["bass", "drums", "lead"]  # from the stems of the same render
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        ([*ARGS, "--lead", "oboe"], "--lead: unknown instrument 'oboe', the song has ['lead', 'bass']"),
+        (["set.py", *ARGS[1:-1], "a.json", "--lead", "lead"], "--lead: give the song file of one track"),
+    ],
+)
+def test_refuses_a_lead_it_cannot_compare(tmp_path, capsys, commands, args, message):
+    (tmp_path / "set.py").write_text(
+        'SET = {"tempo": 120, "tracks": {"a": "song.py"}}', encoding="utf-8"
+    )
+
+    assert render_music.main([".", *args]) == 2
+
+    assert message in capsys.readouterr().err
+    assert commands == ([], [])
 
 
 @pytest.mark.parametrize("measured", [0, 1])
 def test_commands_and_outputs(monkeypatch, tmp_path, commands, measured):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT", "Someone")
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
     checked = []
     monkeypatch.setattr(render_music.measure, "main", lambda argv: checked.append(argv) or measured)
 
@@ -72,27 +202,33 @@ def test_commands_and_outputs(monkeypatch, tmp_path, commands, measured):
     wavs = sorted(c[3] for c in stems)  # the stems run in parallel: any order
     assert len(set(wavs)) == 2 and all(w.endswith(".wav") for w in wavs)
     assert [c[c.index("-O") + 1] for c in stems] == ["float"] * 2
+    assert not [c for c in stems if "-o" in c]  # no REVERB: FluidSynth's own settings
     assert [c[-2] for c in stems] == [str(tmp_path / "font.sf2")] * 2
     assert [mix[i + 1] for i, a in enumerate(mix) if a == "-i"] == wavs
     graph = mix[mix.index("-filter_complex") + 1]
-    assert "[0:a]aformat=sample_fmts=flt,volume=0dB" in graph
-    assert "[1:a]aformat=sample_fmts=flt,volume=-6dB" in graph
-    assert "atrim=end_sample=96000" in graph  # 4 beats at 120 BPM, at 48 kHz
+    # The whole graph: a change to it changes the bytes of every loop. 96000 samples are 4 beats
+    # at 120 BPM, at 48 kHz.
+    assert graph.split(";") == [
+        "[0:a]aformat=sample_fmts=flt,volume=0dB[s0]",
+        "[1:a]aformat=sample_fmts=flt,volume=-6dB[s1]",
+        "[s0][s1]amix=inputs=2:duration=longest:normalize=0,asplit=2[a][b1]",
+        "[a]atrim=end_sample=96000[head]",
+        "[b1]atrim=start_sample=96000,asetpts=PTS-STARTPTS[tail1]",
+        "[head][tail1]amix=inputs=2:duration=first:normalize=0[out]",
+    ]
     assert encode[encode.index("-c:a") + 1] == "libvorbis"
     assert encode[encode.index("-af") + 1] == "volume=12.00dB"  # -30 LUFS to the target of -18
     assert checked == [[encode[-1], "--category", "music", "--loop"]]
 
     # A loop that fails the measurement is neither written nor recorded.
     assert (tmp_path / "assets/audio/loop.ogg").is_file() == (measured == 0)
-    entries = {e["path"]: e for e in licences.load(tmp_path)}
+    entries = {e["path"]: e for e in audio_files.load(tmp_path)}
     assert ("assets/audio/loop.ogg" in entries) == (measured == 0)
     if measured == 0:
         assert entries["assets/audio/loop.ogg"] == {
             "path": "assets/audio/loop.ogg",
             "kind": "music",
             "source": "song.py",
-            "licence": "MIT",
-            "attribution": "Someone",
             "soundfonts": ["font.sf2"],
             "category": "music",
             "loop": True,
@@ -208,7 +344,36 @@ PAN = {"bass": -0.5, "lead": 0.4}
 """
 
 
-def write_stem(path, track):
+@pytest.fixture
+def real_ffmpeg(monkeypatch, tmp_path):
+    """Set up a project for the real ffmpeg; only FluidSynth is faked.
+
+    Call it with the song text and `samples(midi)`, the stereo 16-bit samples of one stem.
+    """
+
+    def set_up(song, samples):
+        (tmp_path / "song.py").write_text(song, encoding="utf-8")
+        (tmp_path / "font.sf2").touch()
+        real_run, real_require = render_music.run, tools.require
+
+        def run(command):
+            if command[0] != "fluidsynth":
+                return real_run(command)
+            with wave.open(command[command.index("-F") + 1], "wb") as out:
+                out.setnchannels(2)
+                out.setsampwidth(2)
+                out.setframerate(48000)
+                out.writeframes(array.array("h", samples(mido.MidiFile(command[-1]))).tobytes())
+
+        monkeypatch.setattr(render_music, "run", run)
+        monkeypatch.setattr(
+            tools, "require", lambda name: name if name == "fluidsynth" else real_require(name)
+        )
+
+    return set_up
+
+
+def swelling_tone(track):
     """A swelling tone over the loop of 2 s, then a shorter one that is wrapped onto its start.
 
     Smooth tones keep the Vorbis coding noise under -50 dBFS: real renders are above it (about
@@ -218,12 +383,7 @@ def write_stem(path, track):
     swells = [math.sin(math.pi * i / 96000) ** 2 for i in range(96000)]
     swells += [math.sin(math.pi * i / 24000) ** 2 for i in range(24000)]  # the tail
     values = (0.3 * s * math.sin(2 * math.pi * hertz * i / 48000) for i, s in enumerate(swells))
-    with wave.open(str(path), "wb") as out:
-        out.setnchannels(2)  # as FluidSynth renders: the same tone on both sides
-        out.setsampwidth(2)
-        out.setframerate(48000)
-        frames = (round(v * 32767) for v in values for _ in range(2))
-        out.writeframes(array.array("h", frames).tobytes())
+    return (round(v * 32767) for v in values for _ in "LR")  # as FluidSynth: the same on both sides
 
 
 def decode(ogg):
@@ -233,28 +393,15 @@ def decode(ogg):
         return array.array("h", audio.readframes(audio.getnframes()))
 
 
-def test_the_layers_sum_back_to_the_full_loop(monkeypatch, tmp_path):
+def test_the_layers_sum_back_to_the_full_loop(tmp_path, real_ffmpeg):
     """Real ffmpeg, so a missing one fails here by its name; only FluidSynth is faked."""
-    (tmp_path / "song.py").write_text(LAYERED, encoding="utf-8")
-    (tmp_path / "font.sf2").touch()
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
-    real_run, real_require = render_music.run, tools.require
-
-    def run(command):
-        if command[0] != "fluidsynth":
-            return real_run(command)
-        track = mido.MidiFile(command[-1]).tracks[1].name
-        write_stem(command[command.index("-F") + 1], track)
-
-    monkeypatch.setattr(render_music, "run", run)
-    monkeypatch.setattr(
-        tools, "require", lambda name: name if name == "fluidsynth" else real_require(name)
-    )
+    real_ffmpeg(LAYERED, lambda midi: swelling_tone(midi.tracks[1].name))
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
 
     assert render_music.main([str(tmp_path), *ARGS]) == 0
 
     names = ["loop.ogg", "loop-base.ogg", "loop-lead.ogg"]
-    entries = {e["path"]: e.get("category") for e in licences.load(tmp_path)}
+    entries = {e["path"]: e.get("category") for e in audio_files.load(tmp_path)}
     # The layers have no loudness target, so measure.py --all leaves them out.
     assert entries == {"font.sf2": None, **{f"assets/audio/{name}": None for name in names},
                        "assets/audio/loop.ogg": "music"}
@@ -268,14 +415,92 @@ def test_the_layers_sum_back_to_the_full_loop(monkeypatch, tmp_path):
     assert right / left == pytest.approx(1 / 0.6, rel=0.05)
 
 
-VARIED = LAYERED + 'VARIANTS = {"fast": {"tempo_factor": 1.25}, "low": {"transpose": -3}}\n'
+def test_a_long_reverb_is_wrapped_over_every_turn_and_a_cut_one_is_named(
+    tmp_path, capsys, real_ffmpeg
+):
+    """Real ffmpeg; FluidSynth is faked by tones that sound late in the tail of a 2 s loop."""
+    # Seconds: the lead is back in the second half of the loop, 3 turns later; the bass never stops.
+    sounding = {"lead": [(0, 0.5), (7, 8)], "bass": [(0, 60)], "drums": [(0, 1)]}
+
+    def late_tones(midi):
+        spans = sounding[midi.tracks[1].name]
+        tone = [round(1000 * math.sin(2 * math.pi * i / 48)) for i in range(48)]
+        for second in range(0, round(midi.length * 2)):
+            on = any(start <= second / 2 < end for start, end in spans)
+            yield from [v for v in tone for _ in "LR"] * 500 if on else [0] * 48000
+
+    real_ffmpeg(LAYERED + 'REVERB = {"send": {"lead": 1, "bass": 1}, "size": 1}\n', late_tones)
+
+    assert render_music.main([str(tmp_path), *ARGS]) == 0, capsys.readouterr().out
+
+    cut = [line for line in capsys.readouterr().out.splitlines() if line.startswith("REVERB")]
+    assert cut == ["REVERB: 'bass' still rings 30 s after the end of the loop: the rest is cut"]
+    lead = decode(tmp_path / "assets/audio/loop-lead.ogg")[1::2]
+    early, gap, late = (max(map(abs, lead[a:b])) for a, b in ((5000, 20000), (30000, 44000), (52000, 92000)))
+    assert late == pytest.approx(early, rel=0.1) and gap < early / 20
+
+
+@pytest.mark.parametrize(
+    "decay, seconds",
+    [
+        (7.5, 6.9),  # falls by 8 dB per second from about -11 dBFS: silent about 6.1 s later
+        (1000, 32.0),  # hardly any decay: faded out at the end of the render
+    ],
+)
+def test_a_piece_keeps_its_tail_and_ends_in_silence(tmp_path, capsys, real_ffmpeg, decay, seconds):
+    """Real ffmpeg; FluidSynth is faked by a note that starts at 0.4 s and rings on."""
+
+    def decaying_note(midi):
+        note = (
+            round(9000 * 10 ** (-3 * i / 48000 / decay) * math.sin(2 * math.pi * 440 * i / 48000))
+            for i in range(round(midi.length * 48000) - 19200)
+        )
+        yield from [0] * 38400
+        yield from (v for v in note for _ in "LR")
+
+    real_ffmpeg(SONG, decaying_note)  # 2 s long
+
+    assert render_music.main([str(tmp_path), *ARGS, "--piece"]) == 0, capsys.readouterr().out
+
+    assert "loop seam" not in capsys.readouterr().out  # measured without --loop
+    left = decode(tmp_path / "assets/audio/loop.ogg")[::2]
+    assert len(left) / 48000 == pytest.approx(seconds, abs=0.5)
+    silence = 32768 * 10 ** (-60 / 20)
+    assert max(map(abs, left[:16000])) < silence  # nothing of the tail is back on the start
+    assert max(map(abs, left[-4800:])) < silence
+    # No click: near the end no step is larger than those of the 440 Hz tone at its level there.
+    ending = left[-48000:]
+    steps = [abs(b - a) for a, b in zip(ending, ending[1:])]
+    assert max(steps) <= 2 * math.pi * 440 / 48000 * max(map(abs, ending)) + 8
+    entry = next(e for e in audio_files.load(tmp_path) if e["kind"] == "music")
+    assert not entry.get("loop", False) and entry["category"] == "music"
+
+
+@pytest.mark.parametrize(
+    "source, output, named",
+    [
+        (LAYERED, "a.ogg", "LAYERS"),
+        (SONG + 'VARIANTS = {"low": {"transpose": -3}}', "a.ogg", "VARIANTS"),
+        ('SET = {"tempo": 120, "tracks": {"a": "song.py"}}', "a.json", "SET"),
+    ],
+)
+def test_a_piece_is_refused_for_adaptive_music(tmp_path, capsys, commands, source, output, named):
+    (tmp_path / "song.py").write_text(source, encoding="utf-8")
+
+    assert render_music.main([".", *ARGS[:-1], output, "--piece"]) == 2
+
+    assert capsys.readouterr().err.startswith(f"song.py: defines {named}, which are loops: --piece")
+    assert commands == ([], [])
+
+
+VARIED = LAYERED +'VARIANTS = {"fast": {"tempo_factor": 1.25}, "low": {"transpose": -3}}\n'
 
 
 def test_each_variant_is_measured_as_its_own_loop_and_every_file_is_recorded(
     monkeypatch, tmp_path, commands
 ):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
-    (tmp_path / "song.py").write_text(VARIED, encoding="utf-8")
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
+    (tmp_path / "song.py").write_text(VARIED + REVERB, encoding="utf-8")
     loops, layers, notes = [], [], []
     render_stems = render_music.render_stems
 
@@ -288,7 +513,7 @@ def test_each_variant_is_measured_as_its_own_loop_and_every_file_is_recorded(
             layers.append(Path(path).name)
             clean = {"true peak": -3.0, "leading silence": 0.0, "duration": 2.0}
             return clean | {"clipped runs": 0, "dc offset": 0.0}, False
-        return {"integrated loudness": -30.0}, False
+        return {"integrated loudness": -30.0, "sample peak": -math.inf}, False
 
     monkeypatch.setattr(render_music, "render_stems", spy)
     monkeypatch.setattr(render_music.measure, "measure", measured)
@@ -300,24 +525,25 @@ def test_each_variant_is_measured_as_its_own_loop_and_every_file_is_recorded(
     assert len(layers) == 2
     assert notes == [[72, 36, 36], [72, 36, 36], [69, 33, 36]]  # lead, bass, drums untouched
     ran, _ = commands
+    assert sorted(reverbs(ran)) == sorted([WET, DRY, DRY] * 3)  # the loop and each variant
     graphs = [c[c.index("-filter_complex") + 1] for c in ran if "-filter_complex" in c]
     assert "atrim=end_sample=76800" in graphs[-2]  # "fast": 2 s / 1.25, at 48 kHz
 
     files = [f"assets/audio/loop{s}.ogg" for s in ("", "-base", "-lead", "-fast", "-low")]
     assert all((tmp_path / file).is_file() for file in files)
-    entries = {e["path"]: e for e in licences.load(tmp_path)}
+    entries = {e["path"]: e for e in audio_files.load(tmp_path)}
     assert entries.keys() == {"font.sf2", *files}
     assert all(entries[file]["soundfonts"] == ["font.sf2"] for file in files)
-    assert licences.check(tmp_path) == []
+    assert audio_files.check(tmp_path) == []
 
 
 @pytest.mark.parametrize("failing", ["layer", "variant"])
 def test_a_failing_layer_or_variant_leaves_the_project_unchanged(
     monkeypatch, tmp_path, capsys, commands, failing
 ):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
     (tmp_path / "song.py").write_text(VARIED, encoding="utf-8")
-    manifest = (tmp_path / licences.MANIFEST).read_bytes()
+    manifest = (tmp_path / audio_files.MANIFEST).read_bytes()
     bad = failing == "layer"
     layer = {"true peak": 0.0 if bad else -3.0, "leading silence": 2.0 if bad else 0.0}
     layer |= {"duration": 2.0, "clipped runs": 0, "dc offset": 0.0}
@@ -338,7 +564,7 @@ def test_a_failing_layer_or_variant_leaves_the_project_unchanged(
     for defect in defects:
         assert defect in out
     assert not (tmp_path / "assets").exists()
-    assert (tmp_path / licences.MANIFEST).read_bytes() == manifest
+    assert (tmp_path / audio_files.MANIFEST).read_bytes() == manifest
 
 
 @pytest.mark.parametrize(
@@ -353,7 +579,7 @@ def test_a_failing_layer_or_variant_leaves_the_project_unchanged(
     ],
 )
 def test_refuses_layers_and_variants_it_cannot_write(tmp_path, capsys, commands, layers, message):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
     (tmp_path / "song.py").write_text(f"{LAYERED}LAYERS = {layers}\n", encoding="utf-8")
 
     assert render_music.main([".", *ARGS]) == 2
@@ -364,16 +590,25 @@ def test_refuses_layers_and_variants_it_cannot_write(tmp_path, capsys, commands,
 
 
 @pytest.mark.parametrize(
-    "pan, message",
+    "declaration, message",
     [
-        ('{"oboe": 0.5}', "PAN: unknown instruments ['oboe']"),
-        ('{"lead": 1.5}', "PAN: 'lead': 1.5 is outside -1 (left) to 1 (right)"),
-        ('{"lead": "left"}', "PAN: 'lead': 'left' is not a number"),
+        ('PAN = {"oboe": 0.5}', "PAN: unknown instruments ['oboe']"),
+        ('PAN = {"lead": 1.5}', "PAN: 'lead': 1.5 is outside -1 (left) to 1 (right)"),
+        ('PAN = {"lead": "left"}', "PAN: 'lead': 'left' is not a number"),
+        ('REVERB = {"send": {"oboe": 0.5}}', "REVERB: unknown instruments ['oboe']"),
+        ('REVERB = {"send": {}, "damp": 1}', "REVERB: unknown keys ['damp']"),
+        ('REVERB = {"size": 1}', "REVERB: 'send' must be a dictionary"),
+        ('REVERB = {"send": {"lead": 1.5}}', "REVERB: 'lead': 1.5 is outside 0 to 1"),
+        ('REVERB = {"send": {"lead": "wet"}}', "REVERB: 'lead': 'wet' is not a number"),
+        ('REVERB = {"send": {}, "size": -1}', "REVERB: 'size': -1 is outside 0 to 1"),
+        ('REVERB = {"send": {}, "level": True}', "REVERB: 'level': True is not a number"),
     ],
 )
-def test_refuses_a_position_it_cannot_apply(tmp_path, capsys, commands, pan, message):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
-    (tmp_path / "song.py").write_text(f"{SONG}PAN = {pan}\n", encoding="utf-8")
+def test_refuses_a_position_or_a_reverb_it_cannot_apply(
+    tmp_path, capsys, commands, declaration, message
+):
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
+    (tmp_path / "song.py").write_text(f"{SONG}{declaration}\n", encoding="utf-8")
 
     assert render_music.main([".", *ARGS]) == 2
 
@@ -382,7 +617,7 @@ def test_refuses_a_position_it_cannot_apply(tmp_path, capsys, commands, pan, mes
 
 
 def test_missing_song_names_the_full_path(tmp_path, capsys, commands):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
 
     assert render_music.main([".", "audio/missing.py", *ARGS[1:]]) == 2
 
@@ -403,7 +638,7 @@ def test_missing_song_names_the_full_path(tmp_path, capsys, commands):
     ],
 )
 def test_a_bad_song_is_reported_with_its_sentence(tmp_path, capsys, commands, source, message):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
     (tmp_path / "song.py").write_text(source, encoding="utf-8")
 
     assert render_music.main([".", *ARGS]) == 2
@@ -438,8 +673,9 @@ SET_ARGS = ["audio/set.py", "--soundfont", "font.sf2", "-o", "assets/audio/run.j
 def test_a_track_set_gives_one_loop_per_track_and_a_manifest_on_the_bar_grid(
     monkeypatch, tmp_path, commands, every
 ):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
-    tracks = {"stage": track_song(2), "boss": track_song(3, key="Am")}  # a key per track
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
+    # A key and a reverb per track.
+    tracks = {"stage": track_song(2), "boss": track_song(3, key="Am") + REVERB}
     write_set(tmp_path / "audio", tracks, **({"switch_bars": every} if every else {}))
     checked = []
     monkeypatch.setattr(render_music.measure, "main", lambda argv: checked.append(argv) or 0)
@@ -464,6 +700,7 @@ def test_a_track_set_gives_one_loop_per_track_and_a_manifest_on_the_bar_grid(
         for name in tracks
     }
     ran, _ = commands
+    assert reverbs(ran) == [[], WET]
     graphs = [c[c.index("-filter_complex") + 1] for c in ran if "-filter_complex" in c]
     for graph, length in zip(graphs, lengths.values()):
         assert f"atrim=end_sample={length}" in graph  # the manifest says what was cut
@@ -473,11 +710,11 @@ def test_a_track_set_gives_one_loop_per_track_and_a_manifest_on_the_bar_grid(
 
     files = [f"assets/audio/run-{name}.ogg" for name in tracks]
     assert all((tmp_path / file).is_file() for file in files)
-    entries = {e["path"]: e for e in licences.load(tmp_path)}
+    entries = {e["path"]: e for e in audio_files.load(tmp_path)}
     assert entries.keys() == {"font.sf2", *files}
     assert all(entries[file]["soundfonts"] == ["font.sf2"] for file in files)
     assert all(entries[file]["source"] == "audio/set.py" for file in files)
-    assert licences.check(tmp_path) == []
+    assert audio_files.check(tmp_path) == []
 
 
 @pytest.mark.parametrize(
@@ -494,7 +731,7 @@ def test_a_track_set_gives_one_loop_per_track_and_a_manifest_on_the_bar_grid(
 def test_a_set_that_disagrees_is_refused_before_anything_is_written(
     tmp_path, capsys, commands, boss, declared, message
 ):
-    licences.add(tmp_path, "font.sf2", "soundfont", "a package", "MIT")
+    audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
     write_set(tmp_path / "audio", {"stage": track_song(2), "boss": boss}, **declared)
 
     assert render_music.main([".", *SET_ARGS]) == 2
@@ -527,7 +764,7 @@ def test_finds_a_soundfont_by_name(tmp_path, commands, fonts, name, folder):
     font.parent.mkdir(parents=True)
     font.touch()
     (fonts[1] / "gm.sf3").symlink_to(font)  # the same file twice is one match
-    licences.add(tmp_path, font, "soundfont", "a package", "MIT")
+    audio_files.add(tmp_path, font, "soundfont", "a package")
 
     assert render_music.main([".", "song.py", "--soundfont", name, *ARGS[3:]]) == 0
 
@@ -558,12 +795,11 @@ def test_a_name_that_matches_two_files_lists_them(capsys, commands, fonts):
 
 
 @pytest.mark.parametrize("recorded", ["system/gm.sf2", "audio/gm.sf2", "font.sf2"])
-@pytest.mark.parametrize("licence", ["MIT", " "])
-def test_uses_the_only_soundfont_when_omitted(tmp_path, capsys, commands, fonts, recorded, licence):
+def test_uses_the_only_soundfont_when_omitted(tmp_path, capsys, commands, fonts, recorded):
     font = tmp_path / recorded
     font.parent.mkdir(exist_ok=True)
     font.touch()
-    licences.add(tmp_path, font, "soundfont", "a package", licence)
+    audio_files.add(tmp_path, font, "soundfont", "a package")
 
     assert render_music.main([".", "song.py", *ARGS[3:]]) == 0
 
@@ -574,7 +810,7 @@ def test_uses_the_only_soundfont_when_omitted(tmp_path, capsys, commands, fonts,
 @pytest.mark.parametrize("names", [[], ["one.sf2", "two.sf2"]])
 def test_an_omitted_soundfont_needs_exactly_one_entry(tmp_path, capsys, commands, fonts, names):
     for name in names:
-        licences.add(tmp_path, name, "soundfont", "a package", "MIT")
+        audio_files.add(tmp_path, name, "soundfont", "a package")
 
     assert render_music.main([".", "song.py", *ARGS[3:]]) == 2
 
@@ -586,40 +822,38 @@ def test_an_omitted_soundfont_needs_exactly_one_entry(tmp_path, capsys, commands
 
 @pytest.mark.parametrize("manifest", ["{}", '{"files": [1]}'])
 def test_stops_on_a_broken_manifest(tmp_path, capsys, commands, manifest):
-    (tmp_path / licences.MANIFEST).write_text(manifest, encoding="utf-8")
+    (tmp_path / audio_files.MANIFEST).write_text(manifest, encoding="utf-8")
 
     assert render_music.main([".", *ARGS]) == 2
 
     (line,) = capsys.readouterr().err.splitlines()
-    assert line.startswith(f"{licences.MANIFEST}: ")
+    assert line.startswith(f"{audio_files.MANIFEST}: ")
     assert commands == ([], [])
     assert not (tmp_path / "assets").exists()
 
 
 @pytest.mark.parametrize("stated", [False, True])
-def test_renders_with_a_soundfont_that_has_no_licence_entry(monkeypatch, tmp_path, commands, stated):
+def test_the_soundfont_gets_an_entry_only_when_it_has_none(monkeypatch, tmp_path, commands, stated):
     monkeypatch.setattr(render_music.measure, "main", lambda argv: 0)
-    if stated:  # an entry with an empty licence is used as it is
-        licences.add(tmp_path, "font.sf2", "soundfont", "a package", " ", "Credit")
+    if stated:  # an existing entry is left as it is
+        audio_files.add(tmp_path, "font.sf2", "soundfont", "a package")
 
     assert render_music.main([".", *ARGS]) == 0
 
-    entries = {e["path"]: e for e in licences.load(tmp_path)}
-    assert entries["assets/audio/loop.ogg"]["licence"].strip() == ""
+    entries = {e["path"]: e for e in audio_files.load(tmp_path)}
     assert entries["font.sf2"]["kind"] == "soundfont"
-    assert entries["font.sf2"]["licence"].strip() == ""
-    assert entries["font.sf2"]["attribution"] == ("Credit" if stated else "")
+    assert entries["font.sf2"]["source"] == ("a package" if stated else "")
     assert entries["assets/audio/loop.ogg"]["soundfonts"] == ["font.sf2"]
 
 
-def test_a_failed_render_without_a_licence_entry_leaves_the_project_unchanged(
+def test_a_failed_render_without_a_soundfont_entry_leaves_the_project_unchanged(
     monkeypatch, tmp_path, commands
 ):
     monkeypatch.setattr(render_music.measure, "main", lambda argv: 1)
 
     assert render_music.main([".", *ARGS]) == 1
 
-    assert not (tmp_path / licences.MANIFEST).exists()
+    assert not (tmp_path / audio_files.MANIFEST).exists()
 
 
 def test_a_track_set_adds_the_missing_soundfont_entry(monkeypatch, tmp_path, commands):
@@ -630,5 +864,5 @@ def test_a_track_set_adds_the_missing_soundfont_entry(monkeypatch, tmp_path, com
 
     assert render_music.main([".", "set.py", "--soundfont", "font.sf2", "-o", "set.json"]) == 0
 
-    entries = {e["path"]: e for e in licences.load(tmp_path)}
-    assert entries["font.sf2"]["licence"] == "" and entries["set-a.ogg"]["licence"] == ""
+    entries = {e["path"]: e for e in audio_files.load(tmp_path)}
+    assert entries["font.sf2"]["kind"] == "soundfont" and entries["set-a.ogg"]["soundfonts"] == ["font.sf2"]
