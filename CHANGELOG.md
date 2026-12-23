@@ -49,8 +49,7 @@ The plugin is still a work in progress: expect changes.
 
 ### Listening and setup
 
-- **Added:** each hand-over comes with an M4A copy when the session can send files, because some
-  phones cannot read OGG.
+- **Added:** Claude sends the OGG in the conversation when the session can send files.
 - **Changed:** Claude never plays a sound on your computer unless you ask.
 - **Changed:** Claude asks you to rename an input file whose name is unsafe in a command, instead of
   using it.
