@@ -130,8 +130,8 @@ is missing, run the `tgma-audio:setup` skill: never install or download anything
    `tgma-audio:music-adaptive` skill.
 
 5. **Balance** with a `MIX` dictionary in the song file, the gain of an instrument in dB (0
-   when absent): `MIX = {"drums": -3, "lead": 2}`. Compare the lead with each other instrument as
-   in [arrangement.md](arrangement.md#lead).
+   when absent): `MIX = {"drums": -3, "lead": 2}`. Compare the lead with each other instrument
+   (`--lead`) as in [arrangement.md](arrangement.md#lead).
    **Place** the instruments with a `PAN` dictionary, from -1 (left) to 1 (right), centre when
    absent: `PAN = {"guitar": -0.5, "lead": 0.4}`. Keep the bass, the kick (the drums) and the lead
    in the middle or close to it, and put parts that double each other apart, one on each side.
