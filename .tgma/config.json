@@ -100,7 +100,8 @@
   },
   "isolation": "this-machine",
   "sensitivePaths": [
-    ".claude-plugin/**"
+    ".claude-plugin/**",
+    "runnable-scripts.json"
   ],
   "watchedPrPaths": [
     "audio/**",

@@ -1,3 +1,4 @@
+import json
 import runpy
 import sys
 from collections import namedtuple
@@ -118,3 +119,14 @@ def test_python_version_check_exits_on_old_version(monkeypatch, capsys):
     assert exc_info.value.code == 1
     err = capsys.readouterr().err
     assert "python: too old (3.11, needs 3.12)" in err
+
+
+def test_tgma_config_marks_runnable_scripts_as_sensitive():
+    config = json.loads((tools.PLUGIN_ROOT / ".tgma" / "config.json").read_text(encoding="utf-8"))
+    assert isinstance(config.get("sensitivePaths"), list)
+    assert "runnable-scripts.json" in config["sensitivePaths"]
+
+
+def test_runnable_scripts_lists_only_the_two_render_scripts():
+    data = json.loads(setup_check.RUNNABLE_SCRIPTS.read_text(encoding="utf-8"))
+    assert data == {"scripts": ["scripts/render_music.py", "scripts/sfx_plinkfx.py"]}
